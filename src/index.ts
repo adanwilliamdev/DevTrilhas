@@ -1,38 +1,38 @@
 #!/usr/bin/env node
 import { loadConfig } from './config';
 import { createServices, Services } from './container';
-import { GeoError } from './errors';
+import { AppError } from './errors';
 import { createLogger } from './logger';
 import { SERVER_NAME, VERSION } from './version';
 
 const HELP = `${SERVER_NAME} v${VERSION} - servidor MCP de trilhas de aprendizagem
 
 Uso:
-  geo-explorer                 Inicia o servidor MCP via stdio (padrão)
-  geo-explorer http [--port N] [--host H]
+  devtrilhas                 Inicia o servidor MCP via stdio (padrão)
+  devtrilhas http [--port N] [--host H]
                                Servidor HTTP somente leitura: página pública de verificação de certificados e API do catálogo
-  geo-explorer verify <código> Verifica um certificado (saída JSON; código de saída 1 se inválido)
-  geo-explorer revoke <código> [motivo]
+  devtrilhas verify <código> Verifica um certificado (saída JSON; código de saída 1 se inválido)
+  devtrilhas revoke <código> [motivo]
                                Revoga um certificado (administração)
-  geo-explorer delete-user <nome> --yes
+  devtrilhas delete-user <nome> --yes
                                Apaga progresso e certificados de uma pessoa (administração)
-  geo-explorer upgrade-certificates
+  devtrilhas upgrade-certificates
                                Protege certificados v2 contra remoção da revogação
-  geo-explorer --version       Mostra a versão
-  geo-explorer --help          Mostra esta ajuda
+  devtrilhas --version       Mostra a versão
+  devtrilhas --help          Mostra esta ajuda
 
 Variáveis de ambiente:
-  GEO_DATA_DIR               Pasta de dados (padrão: ~/.geo-explorer; use ":memory:" para não persistir)
-  GEO_CERT_SECRET            Segredo HMAC dos certificados (padrão: gerado em <GEO_DATA_DIR>/secret.key)
-  GEO_STRICT_CERTIFICATES    true = só emite certificados com conclusão comprovada (padrão: false)
-  GEO_PASS_SCORE             Nota mínima (1-100) para aprovar desafios (padrão: 70)
-  GEO_LOG_LEVEL              debug | info | warn | error | silent (padrão: info; logs vão para stderr)
-  GEO_SHARED_MODE            true = oculta do MCP revogação, exclusão, listagem e ranking (padrão: false)
-  GEO_USER                   Nome da pessoa: o MCP só age em nome dela (padrão: sem restrição)
-  GEO_TIMEZONE               Fuso IANA das datas nos certificados (padrão: America/Sao_Paulo)
-  GEO_HTTP_PORT              Porta do comando http (padrão: 8080)
-  GEO_HTTP_HOST              Interface do comando http (padrão: 127.0.0.1; use 0.0.0.0 em contêiner)
-  GEO_TRUST_PROXY            true = lê o IP do X-Forwarded-For (somente atrás de proxy confiável)
+  DEVTRILHAS_DATA_DIR                 Pasta de dados (padrão: ~/.devtrilhas; use ":memory:" para não persistir)
+  DEVTRILHAS_CERT_SECRET              Segredo HMAC dos certificados (padrão: gerado em <DEVTRILHAS_DATA_DIR>/secret.key)
+  DEVTRILHAS_STRICT_CERTIFICATES      true = só emite certificados com conclusão comprovada (padrão: false)
+  DEVTRILHAS_PASS_SCORE               Nota mínima (1-100) para aprovar desafios (padrão: 70)
+  DEVTRILHAS_LOG_LEVEL                debug | info | warn | error | silent (padrão: info; logs vão para stderr)
+  DEVTRILHAS_SHARED_MODE              true = oculta do MCP revogação, exclusão, listagem e ranking (padrão: false)
+  DEVTRILHAS_USER                     Nome da pessoa: o MCP só age em nome dela (padrão: sem restrição)
+  DEVTRILHAS_TIMEZONE                 Fuso IANA das datas nos certificados (padrão: America/Sao_Paulo)
+  DEVTRILHAS_HTTP_PORT                Porta do comando http (padrão: 8080)
+  DEVTRILHAS_HTTP_HOST                Interface do comando http (padrão: 127.0.0.1; use 0.0.0.0 em contêiner)
+  DEVTRILHAS_TRUST_PROXY              true = lê o IP do X-Forwarded-For (somente atrás de proxy confiável)
 `;
 
 export interface CliIo {
@@ -89,7 +89,7 @@ export async function runCli(argv: string[], io: CliIo = defaultIo): Promise<num
   if (command === 'verify') {
     const code = rest[0];
     if (!code) {
-      io.stderr('Uso: geo-explorer verify <código do certificado>\n');
+      io.stderr('Uso: devtrilhas verify <código do certificado>\n');
       return 2;
     }
     const result = io.createServices().certificates.verify(code);
@@ -99,7 +99,7 @@ export async function runCli(argv: string[], io: CliIo = defaultIo): Promise<num
   if (command === 'revoke') {
     const [code, ...reason] = rest;
     if (!code) {
-      io.stderr('Uso: geo-explorer revoke <código do certificado> [motivo]\n');
+      io.stderr('Uso: devtrilhas revoke <código do certificado> [motivo]\n');
       return 2;
     }
     const result = io.createServices().certificates.revokeCertificate(code, reason.join(' ') || undefined);
@@ -109,7 +109,7 @@ export async function runCli(argv: string[], io: CliIo = defaultIo): Promise<num
   if (command === 'delete-user') {
     const name = rest.filter((arg) => arg !== '--yes').join(' ');
     if (!name || !rest.includes('--yes')) {
-      io.stderr('Uso: geo-explorer delete-user <nome> --yes\n');
+      io.stderr('Uso: devtrilhas delete-user <nome> --yes\n');
       return 2;
     }
     const s = io.createServices();
@@ -128,7 +128,7 @@ export async function runCli(argv: string[], io: CliIo = defaultIo): Promise<num
     const hostArg = flagValue(rest, '--host');
     const port = portArg === undefined ? services.config.httpPort : Number(portArg);
     if (portArg === null || hostArg === null || portArg?.trim() === '' || hostArg?.trim() === '' || !Number.isInteger(port) || port < 0 || port > 65535) {
-      io.stderr('Uso: geo-explorer http [--port 0-65535] [--host endereço]\n');
+      io.stderr('Uso: devtrilhas http [--port 0-65535] [--host endereço]\n');
       return 2;
     }
     await io.startHttp(services, port, hostArg ?? services.config.httpHost);
@@ -154,7 +154,7 @@ if (require.main === module) {
       if (code !== null) process.exit(code);
     })
     .catch((error: unknown) => {
-      const message = error instanceof GeoError ? error.message : error instanceof Error ? (error.stack ?? error.message) : String(error);
+      const message = error instanceof AppError ? error.message : error instanceof Error ? (error.stack ?? error.message) : String(error);
       process.stderr.write(`Erro fatal: ${message}\n`);
       process.exit(1);
     });
