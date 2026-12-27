@@ -1,9 +1,10 @@
+import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { ValidationError } from './errors';
 import { LOG_LEVELS, LogLevel } from './logger';
 
-/** Valor de GEO_DATA_DIR que desativa a persistência (tudo em memória). */
+/** Valor de DEVTRILHAS_DATA_DIR que desativa a persistência (tudo em memória). */
 export const MEMORY_DIR = ':memory:';
 
 export interface AppConfig {
@@ -41,56 +42,75 @@ function parseBool(env: Env, key: string, fallback: boolean): boolean {
   throw new ValidationError(`Variável ${key} inválida: use true ou false`);
 }
 
-export function loadConfig(env: Env = process.env): AppConfig {
-  const rawDir = env.GEO_DATA_DIR?.trim();
-  const dataDir =
-    rawDir === MEMORY_DIR ? null : path.resolve(rawDir || path.join(os.homedir(), '.geo-explorer'));
+/** Aceita as variáveis `GEO_*` do nome anterior; as `DEVTRILHAS_*` têm prioridade. */
+function withLegacyNames(env: Env): Env {
+  const result: Env = { ...env };
+  for (const [key, value] of Object.entries(env)) {
+    if (!key.startsWith('GEO_')) continue;
+    const current = `DEVTRILHAS_${key.slice(4)}`;
+    if (!result[current]?.trim()) result[current] = value;
+  }
+  return result;
+}
 
-  const secret = env.GEO_CERT_SECRET?.trim() || null;
+/** ~/.devtrilhas; instalações anteriores continuam usando a pasta antiga, sem mover arquivos. */
+function defaultDataDir(): string {
+  const current = path.join(os.homedir(), '.devtrilhas');
+  const legacy = path.join(os.homedir(), '.geo-explorer');
+  return !fs.existsSync(current) && fs.existsSync(legacy) ? legacy : current;
+}
+
+export function loadConfig(rawEnv: Env = process.env): AppConfig {
+  const env = withLegacyNames(rawEnv);
+  const rawDir = env.DEVTRILHAS_DATA_DIR?.trim();
+  const dataDir =
+    rawDir === MEMORY_DIR ? null : path.resolve(rawDir || defaultDataDir());
+
+  const secret = env.DEVTRILHAS_CERT_SECRET?.trim() || null;
   if (secret !== null && secret.length < 16) {
-    throw new ValidationError('GEO_CERT_SECRET deve ter pelo menos 16 caracteres');
+    throw new ValidationError('DEVTRILHAS_CERT_SECRET deve ter pelo menos 16 caracteres');
   }
 
-  const passRaw = env.GEO_PASS_SCORE?.trim();
+  const passRaw = env.DEVTRILHAS_PASS_SCORE?.trim();
   const passScore = passRaw ? Number(passRaw) : 70;
   if (!Number.isInteger(passScore) || passScore < 1 || passScore > 100) {
-    throw new ValidationError('GEO_PASS_SCORE deve ser um inteiro entre 1 e 100');
+    throw new ValidationError('DEVTRILHAS_PASS_SCORE deve ser um inteiro entre 1 e 100');
   }
 
-  const logLevel = (env.GEO_LOG_LEVEL?.trim().toLowerCase() || 'info') as LogLevel;
+  const logLevel = (env.DEVTRILHAS_LOG_LEVEL?.trim().toLowerCase() || 'info') as LogLevel;
   if (!LOG_LEVELS.includes(logLevel)) {
-    throw new ValidationError(`GEO_LOG_LEVEL inválido. Use: ${LOG_LEVELS.join(', ')}`);
+    throw new ValidationError(`DEVTRILHAS_LOG_LEVEL inválido. Use: ${LOG_LEVELS.join(', ')}`);
   }
 
-  const timezone = env.GEO_TIMEZONE?.trim() || 'America/Sao_Paulo';
+  const timezone = env.DEVTRILHAS_TIMEZONE?.trim() || 'America/Sao_Paulo';
   try {
     new Intl.DateTimeFormat('pt-BR', { timeZone: timezone });
   } catch {
-    throw new ValidationError(`GEO_TIMEZONE inválido: ${timezone}`);
+    throw new ValidationError(`DEVTRILHAS_TIMEZONE inválido: ${timezone}`);
   }
 
-  const portRaw = env.GEO_HTTP_PORT?.trim();
+  const portRaw = env.DEVTRILHAS_HTTP_PORT?.trim();
   const httpPort = portRaw ? Number(portRaw) : 8080;
   if (!Number.isInteger(httpPort) || httpPort < 0 || httpPort > 65535) {
-    throw new ValidationError('GEO_HTTP_PORT deve ser um inteiro entre 0 e 65535');
+    throw new ValidationError('DEVTRILHAS_HTTP_PORT deve ser um inteiro entre 0 e 65535');
   }
-  const lockedUser = env.GEO_USER?.trim() || null;
+  const lockedUser = env.DEVTRILHAS_USER?.trim() || null;
   if (lockedUser !== null && !/[\p{L}\p{N}].*/u.test(lockedUser.length >= 3 ? lockedUser : '')) {
-    throw new ValidationError('GEO_USER deve ter pelo menos 3 caracteres, com letras ou números');
+    throw new ValidationError('DEVTRILHAS_USER deve ter pelo menos 3 caracteres, com letras ou números');
   }
-  const httpHost = env.GEO_HTTP_HOST?.trim() || '127.0.0.1';
+  const httpHost = env.DEVTRILHAS_HTTP_HOST?.trim() || '127.0.0.1';
 
   return {
     dataDir,
     certSecret: secret,
-    strictCertificates: parseBool(env, 'GEO_STRICT_CERTIFICATES', false),
+    strictCertificates: parseBool(env, 'DEVTRILHAS_STRICT_CERTIFICATES', false),
     passScore,
     logLevel,
     timezone,
     httpPort,
     httpHost,
-    trustProxy: parseBool(env, 'GEO_TRUST_PROXY', false),
+    trustProxy: parseBool(env, 'DEVTRILHAS_TRUST_PROXY', false),
     lockedUser,
-    sharedMode: parseBool(env, 'GEO_SHARED_MODE', false),
+    sharedMode: parseBool(env, 'DEVTRILHAS_SHARED_MODE', false),
   };
 }
