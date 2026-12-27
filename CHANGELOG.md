@@ -1,6 +1,11 @@
 # Changelog
 
-## [Não lançado]
+## [3.0.0] - 2026-12-27
+
+### Mudanças incompatíveis
+- Requer Node.js 22.13 ou superior.
+- Dados migram de JSON para `geo.db`; versões anteriores não leem o novo formato. Faça backup antes.
+- Certificados novos usam a assinatura v3, não reconhecida por versões anteriores.
 
 ### Segurança
 - Assinatura v3: apagar as marcas de revogação não reativa o certificado. Certificados v1/v2 ativos continuam no formato antigo até serem revogados. Versões anteriores não reconhecem o v3.
