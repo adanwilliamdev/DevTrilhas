@@ -42,7 +42,7 @@ export function formatDate(iso: string, timezone: string): string {
 
 const basisText = (basis: RenderableCertificate['basis']): string =>
   basis === 'verified'
-    ? 'Requisitos registrados na plataforma (módulos, desafios e quizzes).'
+    ? 'Requisitos registrados na plataforma (módulos, desafios e quizzes). Não é prova supervisionada.'
     : 'Certificado autodeclarado: não há progresso registrado que comprove a conclusão.';
 
 /** Documento HTML autônomo (sem recursos externos) e pronto para impressão em paisagem. Todo texto dinâmico é escapado. */
