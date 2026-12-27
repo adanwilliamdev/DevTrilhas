@@ -8,4 +8,5 @@ coverage/
 # ancorado na raiz: um "data/" solto também ignoraria src/data/
 /data/
 /.geo-explorer/
+/.devtrilhas/
 secret.key
