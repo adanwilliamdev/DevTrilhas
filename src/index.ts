@@ -16,6 +16,8 @@ Uso:
                                Revoga um certificado (administração)
   geo-explorer delete-user <nome> --yes
                                Apaga progresso e certificados de uma pessoa (administração)
+  geo-explorer upgrade-certificates
+                               Protege certificados v2 contra remoção da revogação
   geo-explorer --version       Mostra a versão
   geo-explorer --help          Mostra esta ajuda
 
@@ -26,6 +28,7 @@ Variáveis de ambiente:
   GEO_PASS_SCORE             Nota mínima (1-100) para aprovar desafios (padrão: 70)
   GEO_LOG_LEVEL              debug | info | warn | error | silent (padrão: info; logs vão para stderr)
   GEO_SHARED_MODE            true = oculta do MCP revogação, exclusão, listagem e ranking (padrão: false)
+  GEO_USER                   Nome da pessoa: o MCP só age em nome dela (padrão: sem restrição)
   GEO_TIMEZONE               Fuso IANA das datas nos certificados (padrão: America/Sao_Paulo)
   GEO_HTTP_PORT              Porta do comando http (padrão: 8080)
   GEO_HTTP_HOST              Interface do comando http (padrão: 127.0.0.1; use 0.0.0.0 em contêiner)
@@ -113,6 +116,10 @@ export async function runCli(argv: string[], io: CliIo = defaultIo): Promise<num
     const progressDeleted = s.progress.deleteUser(name);
     const certificatesDeleted = s.certificates.deleteByUser(name);
     io.stdout(`${JSON.stringify({ progressDeleted, certificatesDeleted })}\n`);
+    return 0;
+  }
+  if (command === 'upgrade-certificates') {
+    io.stdout(`${JSON.stringify(io.createServices().certificates.upgradeCertificates())}\n`);
     return 0;
   }
   if (command === 'http') {
