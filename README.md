@@ -138,7 +138,9 @@ enroll → complete_module → submit_challenge → generate_quiz → submit_qui
 | `verified` (exibido como "Progresso registrado") | Todos os módulos, um desafio aprovado e um quiz aprovado com 3 ou mais questões do nível |
 | `self-declared` | Requisitos não registrados; recusado quando `GEO_STRICT_CERTIFICATES=true` |
 
-- **Quiz:** `generate_quiz` devolve um `quizId` válido por 1 hora. `submit_quiz` exige todas as questões e aceita um único envio. Quizzes em aberto se perdem ao reiniciar o servidor.
+- **Quiz:** `generate_quiz` devolve um `quizId` válido por 1 hora. `submit_quiz` exige todas as questões e aceita um único envio. Quizzes em aberto sobrevivem a reinícios. Para aprovar um nível, só contam questões inéditas ou sem tentativa nas últimas 24 h.
+- **Alcance:** o certificado registra estudo. Módulos e desafios são autodeclarados; não é prova supervisionada.
+- **Modo compartilhado:** `GEO_SHARED_MODE=true` oculta do MCP revogação, exclusão, listagem e ranking (use `geo-explorer revoke` e `delete-user`). Não autentica pessoas: nomes iguais compartilham o progresso.
 - **XP:** módulos valem 10 XP por hora; desafios, 50/100/200 XP conforme o nível e a nota; quizzes, 5/10/20 XP por acerto na primeira tentativa.
 - **Verificação:** `valid`, `revoked`, `tampered` ou `not_found`. Também por linha de comando: `node dist/index.js verify <código>`.
 
