@@ -1,5 +1,20 @@
 # Changelog
 
+## [Não lançado]
+
+### Segurança
+- Assinatura v3: apagar as marcas de revogação não reativa o certificado. Certificados v1/v2 ativos continuam no formato antigo até serem revogados. Versões anteriores não reconhecem o v3.
+- Quizzes repetidos em menos de 24 h não contam para aprovar o nível.
+- `GEO_SHARED_MODE` e comandos `revoke` e `delete-user`.
+
+### Correções
+- Ranking por trilha conta apenas quizzes da trilha.
+- `http --port=` vazio agora é erro.
+- Distratores revisados para a resposta certa não ser quase sempre a mais longa.
+
+### Manutenção
+- Quizzes em aberto persistidos; ranking e recomendações em módulos próprios; limite mínimo de cobertura.
+
 ## [2.2.0] - 2026-12-22
 
 ### Alterado (incompatível)
