@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -78,6 +79,55 @@ test('quiz aberto sobrevive ao reinício e só pode ser enviado uma vez', () => 
   expect(start().quizzes.submit(quiz.quizId, answers).correct).toBe(3);
   expect(() => start().quizzes.submit(quiz.quizId, answers)).toThrow('já respondido');
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('toda trilha e nível têm ao menos 9 questões', () => {
+  const s = makeServices();
+  for (const tech of s.trails.listTechnologies()) {
+    for (const level of s.trails.getTrail(tech).levels) {
+      expect(s.quizzes.listQuestions({ tech, level }).length).toBeGreaterThanOrEqual(9);
+    }
+  }
+});
+
+test('migra o JSON antigo para o SQLite e remove o arquivo', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'geo-'));
+  const old = makeServices();
+  old.progress.completeModule('Ana Lima', 'java-sintaxe-basica');
+  const users = { 'ana-lima': { id: 'ana-lima', name: 'Ana Lima', xp: 7, modules: {}, challenges: {}, achievements: {}, enrollments: {}, activityDays: [] } };
+  fs.writeFileSync(path.join(dir, 'progress.json'), JSON.stringify({ version: 1, users }));
+  const config = loadConfig({ GEO_DATA_DIR: dir });
+  expect(createServices(config, silentLogger).progress.hasUser('Ana Lima')).toBe(true);
+  expect(fs.existsSync(path.join(dir, 'progress.json'))).toBe(false);
+  expect(createServices(config, silentLogger).progress.hasUser('Ana Lima')).toBe(true);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('GEO_USER impede agir em nome de outra pessoa', () => {
+  const s = makeServices();
+  const tools = buildTools({ ...s, config: { ...s.config, lockedUser: 'Ana Lima' } });
+  const enroll = tools.find((t) => t.name === 'enroll')!;
+  expect(() => enroll.handler({ userName: 'Bruno Dias', tech: 'java' })).toThrow('Ana Lima');
+  enroll.handler({ tech: 'java' });
+  expect(s.progress.hasUser('Ana Lima')).toBe(true);
+  expect(tools.map((t) => t.name)).not.toContain('revoke_certificate');
+});
+
+test('certificado v2 convertido fica protegido', () => {
+  const store = new MemoryStore(emptyCertificateState());
+  const secret = 'segredo-de-teste-123456';
+  const certificates = new CertificateService({ store, secret });
+  const { id } = certificates.issueCertificate('Ana Lima', 'java').certificate;
+  store.update((state) => {
+    const c = state.certificates[id];
+    c.sigVersion = 2;
+    delete c.statusSignature;
+    const payload = JSON.stringify(['v2', c.id, c.userId, c.tech, c.level, c.issuedAt, c.basis, c.userName]);
+    c.signature = createHmac('sha256', secret).update(payload).digest('hex');
+  });
+  expect(certificates.upgradeCertificates()).toEqual({ upgraded: 1, skipped: 0 });
+  expect(certificates.verify(id).status).toBe('valid');
+  expect(store.read().certificates[id].sigVersion).toBe(3);
 });
 
 test('CLI: porta vazia é erro; revoke e delete-user funcionam', async () => {
