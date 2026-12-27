@@ -12,6 +12,10 @@ Uso:
   geo-explorer http [--port N] [--host H]
                                Servidor HTTP somente leitura: página pública de verificação de certificados e API do catálogo
   geo-explorer verify <código> Verifica um certificado (saída JSON; código de saída 1 se inválido)
+  geo-explorer revoke <código> [motivo]
+                               Revoga um certificado (administração)
+  geo-explorer delete-user <nome> --yes
+                               Apaga progresso e certificados de uma pessoa (administração)
   geo-explorer --version       Mostra a versão
   geo-explorer --help          Mostra esta ajuda
 
@@ -21,6 +25,7 @@ Variáveis de ambiente:
   GEO_STRICT_CERTIFICATES    true = só emite certificados com conclusão comprovada (padrão: false)
   GEO_PASS_SCORE             Nota mínima (1-100) para aprovar desafios (padrão: 70)
   GEO_LOG_LEVEL              debug | info | warn | error | silent (padrão: info; logs vão para stderr)
+  GEO_SHARED_MODE            true = oculta do MCP revogação, exclusão, listagem e ranking (padrão: false)
   GEO_TIMEZONE               Fuso IANA das datas nos certificados (padrão: America/Sao_Paulo)
   GEO_HTTP_PORT              Porta do comando http (padrão: 8080)
   GEO_HTTP_HOST              Interface do comando http (padrão: 127.0.0.1; use 0.0.0.0 em contêiner)
@@ -88,12 +93,34 @@ export async function runCli(argv: string[], io: CliIo = defaultIo): Promise<num
     io.stdout(`${JSON.stringify(result, null, 2)}\n`);
     return result.valid ? 0 : 1;
   }
+  if (command === 'revoke') {
+    const [code, ...reason] = rest;
+    if (!code) {
+      io.stderr('Uso: geo-explorer revoke <código do certificado> [motivo]\n');
+      return 2;
+    }
+    const result = io.createServices().certificates.revokeCertificate(code, reason.join(' ') || undefined);
+    io.stdout(`${result.message}\n`);
+    return 0;
+  }
+  if (command === 'delete-user') {
+    const name = rest.filter((arg) => arg !== '--yes').join(' ');
+    if (!name || !rest.includes('--yes')) {
+      io.stderr('Uso: geo-explorer delete-user <nome> --yes\n');
+      return 2;
+    }
+    const s = io.createServices();
+    const progressDeleted = s.progress.deleteUser(name);
+    const certificatesDeleted = s.certificates.deleteByUser(name);
+    io.stdout(`${JSON.stringify({ progressDeleted, certificatesDeleted })}\n`);
+    return 0;
+  }
   if (command === 'http') {
     const services = io.createServices();
     const portArg = flagValue(rest, '--port');
     const hostArg = flagValue(rest, '--host');
     const port = portArg === undefined ? services.config.httpPort : Number(portArg);
-    if (portArg === null || hostArg === null || !Number.isInteger(port) || port < 0 || port > 65535) {
+    if (portArg === null || hostArg === null || portArg?.trim() === '' || hostArg?.trim() === '' || !Number.isInteger(port) || port < 0 || port > 65535) {
       io.stderr('Uso: geo-explorer http [--port 0-65535] [--host endereço]\n');
       return 2;
     }
