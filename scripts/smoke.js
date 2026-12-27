@@ -16,7 +16,7 @@ if (!process.env.SMOKE_CMD && !fs.existsSync(path.join(__dirname, '..', 'dist', 
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'geo-smoke-'));
 const options = {
-  env: { ...process.env, GEO_DATA_DIR: dataDir, GEO_LOG_LEVEL: 'warn' },
+  env: { ...process.env, DEVTRILHAS_DATA_DIR: dataDir, DEVTRILHAS_LOG_LEVEL: 'warn' },
   stdio: ['pipe', 'pipe', 'inherit'],
 };
 // Por padrão usa o próprio Node (process.execPath), seguro com espaços no caminho (ex.: "C:\\Program Files").
@@ -93,7 +93,7 @@ const check = (name, ok) => {
     clientInfo: { name: 'smoke', version: '1.0.0' },
   });
   send({ jsonrpc: '2.0', method: 'notifications/initialized' });
-  check(`initialize (${init.serverInfo.name} v${init.serverInfo.version})`, init.serverInfo.name === 'geo-explorer');
+  check(`initialize (${init.serverInfo.name} v${init.serverInfo.version})`, init.serverInfo.name === 'devtrilhas');
 
   const tools = (await request('tools/list')).tools;
   check(`tools/list (${tools.length} ferramentas)`, tools.length === 18);
@@ -118,7 +118,7 @@ const check = (name, ok) => {
   check('erro de domínio retorna isError', bad.isError === true);
 
   check('resources/list', (await request('resources/list')).resources.length === 10);
-  const md = await request('resources/read', { uri: 'geo://trails/java' });
+  const md = await request('resources/read', { uri: 'devtrilhas://trails/java' });
   check('resources/read', md.contents[0].text.includes('Trilha Java'));
   check('prompts/list', (await request('prompts/list')).prompts.length === 4);
   const prompt = await request('prompts/get', { name: 'explain_module', arguments: { moduleId: 'java-poo' } });
