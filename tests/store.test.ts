@@ -1,10 +1,14 @@
+import { execFile } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { promisify } from 'node:util';
 import { createServices } from '../src/container';
 import { loadConfig } from '../src/config';
 import { silentLogger } from '../src/logger';
-import { JsonFileStore, MemoryStore } from '../src/storage/store';
+import { StorageError } from '../src/errors';
+import { openDatabase, SqliteStore } from '../src/storage/sqliteStore';
+import { MemoryStore } from '../src/storage/store';
 
 interface Doc { items: string[] }
 
@@ -24,64 +28,55 @@ describe('stores', () => {
     expect(store.read().items).toEqual(['a']);
   });
 
-  test('JsonFileStore persiste, recarrega e não deixa arquivo temporário', () => {
-    const file = path.join(dir, 'sub', 'data.json');
-    const a = new JsonFileStore<Doc>(file, () => ({ items: [] }));
-    a.update((d) => d.items.push('x'));
-    expect(fs.readdirSync(path.dirname(file))).toEqual(['data.json']);
+  const open = (file = path.join(dir, 'geo.db')) => {
+    const db = openDatabase(file);
+    return { db, store: new SqliteStore<Doc>(db, 'doc', () => ({ items: [] })) };
+  };
 
-    const b = new JsonFileStore<Doc>(file, () => ({ items: [] }));
-    expect(b.read().items).toEqual(['x']);
+  test('SqliteStore persiste e é visto por outra conexão', () => {
+    const a = open();
+    const b = open();
+    a.store.update((d) => d.items.push('a'));
+    b.store.update((d) => d.items.push('b'));
+    expect(a.store.read().items).toEqual(['a', 'b']);
   });
 
-  test('JsonFileStore enxerga alterações feitas por outro processo/instância', () => {
-    const file = path.join(dir, 'data.json');
-    const a = new JsonFileStore<Doc>(file, () => ({ items: [] }));
-    const b = new JsonFileStore<Doc>(file, () => ({ items: [] }));
-    a.update((d) => d.items.push('from-a'));
-    b.update((d) => d.items.push('from-b'));
-    expect(a.read().items).toEqual(['from-a', 'from-b']);
+  test('SqliteStore não grava quando o mutator falha e libera o lock', () => {
+    const { store } = open();
+    expect(() => store.update((d) => { d.items.push('x'); throw new Error('boom'); })).toThrow(StorageError);
+    expect(store.read().items).toEqual([]);
+    open().store.update((d) => d.items.push('y'));
+    expect(store.read().items).toEqual(['y']);
   });
 
-  test('JsonFileStore não grava quando o mutator falha', () => {
-    const file = path.join(dir, 'data.json');
-    const s = new JsonFileStore<Doc>(file, () => ({ items: [] }));
-    expect(() => s.update(() => { throw new Error('x'); })).toThrow('x');
-    expect(fs.existsSync(file)).toBe(false);
+  test('erros de leitura viram StorageError', () => {
+    const { db, store } = open();
+    db.prepare('INSERT INTO state (key, value) VALUES (?, ?)').run('doc', '{ quebrado');
+    expect(() => store.read()).toThrow(StorageError);
   });
 
-  test('arquivo corrompido gera erro claro em vez de apagar os dados', () => {
-    const file = path.join(dir, 'data.json');
+  test('arquivo que não é um banco gera StorageError', () => {
+    const file = path.join(dir, 'geo.db');
+    fs.writeFileSync(file, 'isto não é um banco SQLite'.repeat(20));
+    expect(() => open(file)).toThrow(StorageError);
+  });
+
+  test('JSON antigo corrompido é mantido', () => {
+    const file = path.join(dir, 'doc.json');
     fs.writeFileSync(file, '{ quebrado');
-    expect(() => new JsonFileStore<Doc>(file, () => ({ items: [] }))).toThrow('corrompido');
+    expect(() => open().store.importLegacy(file, silentLogger)).toThrow('migrar');
     expect(fs.readFileSync(file, 'utf8')).toBe('{ quebrado');
   });
 
-  test('JsonFileStore: lock ocupado por outro processo gera erro após o tempo limite', () => {
-    const file = path.join(dir, 'data.json');
-    const s = new JsonFileStore<Doc>(file, () => ({ items: [] }), silentLogger, { lockTimeoutMs: 50 });
-    fs.writeFileSync(`${file}.lock`, '');
-    expect(() => s.update((d) => d.items.push('x'))).toThrow('Tempo esgotado');
-    expect(fs.existsSync(file)).toBe(false);
-  });
-
-  test('JsonFileStore: lock abandonado (antigo) é removido e a escrita prossegue', () => {
-    const file = path.join(dir, 'data.json');
-    const s = new JsonFileStore<Doc>(file, () => ({ items: [] }), silentLogger, { lockStaleMs: 1000 });
-    fs.writeFileSync(`${file}.lock`, '');
-    const old = new Date(Date.now() - 60_000);
-    fs.utimesSync(`${file}.lock`, old, old);
-    s.update((d) => d.items.push('x'));
-    expect(s.read().items).toEqual(['x']);
-    expect(fs.existsSync(`${file}.lock`)).toBe(false);
-  });
-
-  test('JsonFileStore libera o lock mesmo quando o mutator falha', () => {
-    const file = path.join(dir, 'data.json');
-    const s = new JsonFileStore<Doc>(file, () => ({ items: [] }));
-    expect(() => s.update(() => { throw new Error('x'); })).toThrow('x');
-    expect(fs.existsSync(`${file}.lock`)).toBe(false);
-  });
+  test('gravações simultâneas de vários processos não se perdem', async () => {
+    const file = path.join(dir, 'geo.db');
+    const writer = path.join(__dirname, 'fixtures', 'writer.ts');
+    const run = (name: string) => promisify(execFile)(process.execPath, ['--import', 'tsx', writer, file, name]);
+    await Promise.all(['a', 'b', 'c', 'd'].map(run));
+    const { items } = open().store.read();
+    expect(items).toHaveLength(200);
+    expect(new Set(items).size).toBe(200);
+  }, 30_000);
 
   test('segredo: se outro processo já criou o secret.key, ele é reutilizado (nunca sobrescrito)', () => {
     const secretFile = path.join(dir, 'secret.key');
