@@ -2,6 +2,11 @@
 
 ## [3.0.0] - 2026-12-27
 
+### Novo nome: DevTrilhas
+- Comando, pacote, variáveis (`DEVTRILHAS_*`), pasta de dados e códigos (`DT-`) renomeados.
+- Continuam aceitos: variáveis `GEO_*`, pasta `~/.geo-explorer`, códigos `GEO-` e o comando `geo-explorer`.
+- Recursos MCP passam de `geo://` para `devtrilhas://`.
+
 ### Mudanças incompatíveis
 - Requer Node.js 22.13 ou superior.
 - Dados migram de JSON para `geo.db`; versões anteriores não leem o novo formato. Faça backup antes.
