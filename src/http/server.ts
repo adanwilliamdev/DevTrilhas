@@ -1,6 +1,6 @@
 import * as http from 'node:http';
 import { Services } from '../container';
-import { GeoError } from '../errors';
+import { AppError } from '../errors';
 import { escapeHtml, formatDate, levelLabel } from '../services/certificateRender';
 import { VerificationResult } from '../services/certificateService';
 import { SERVER_NAME, VERSION } from '../version';
@@ -20,7 +20,7 @@ export interface HttpOptions {
   trustProxy?: boolean;
 }
 
-const CODE_PATTERN = /^GEO-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/;
+const CODE_PATTERN = /^(?:DT|GEO)-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/;
 const MAX_URL_LENGTH = 300;
 const MAX_TRACKED_IPS = 10_000;
 
@@ -124,7 +124,7 @@ function page(title: string, content: string): string {
 }
 
 const searchForm = (value = ''): string => `<form method="get" action="/verify">
-<input name="code" value="${escapeHtml(value)}" placeholder="GEO-XXXX-XXXX-XXXX" maxlength="32" autocomplete="off" spellcheck="false" aria-label="Código do certificado" required>
+<input name="code" value="${escapeHtml(value)}" placeholder="DT-XXXX-XXXX-XXXX" maxlength="32" autocomplete="off" spellcheck="false" aria-label="Código do certificado" required>
 <button type="submit">Verificar</button></form>`;
 
 function renderLanding(): string {
@@ -186,7 +186,7 @@ export function route(s: Services, method: string, rawUrl: string): Reply {
   if (path === '/verify') {
     const code = parseCode(url.searchParams.get('code') ?? '');
     if (!code) {
-      return html(400, page('Código inválido', `<h1>Código inválido</h1><p class="sub">O código deve ter o formato <code>GEO-XXXX-XXXX-XXXX</code>.</p>${searchForm(url.searchParams.get('code')?.slice(0, 32) ?? '')}`));
+      return html(400, page('Código inválido', `<h1>Código inválido</h1><p class="sub">O código deve ter o formato <code>DT-XXXX-XXXX-XXXX</code>.</p>${searchForm(url.searchParams.get('code')?.slice(0, 32) ?? '')}`));
     }
     return { status: 303, type: 'text/plain; charset=utf-8', body: '', headers: { Location: `/verify/${code}` } };
   }
@@ -203,8 +203,8 @@ export function route(s: Services, method: string, rawUrl: string): Reply {
     const code = parseCode(decoded);
     if (!code) {
       return isApi
-        ? json(400, { error: 'Código inválido: use o formato GEO-XXXX-XXXX-XXXX' }, { 'Cache-Control': 'no-store' })
-        : html(400, page('Código inválido', `<h1>Código inválido</h1><p class="sub">O código deve ter o formato <code>GEO-XXXX-XXXX-XXXX</code>.</p>${searchForm()}`));
+        ? json(400, { error: 'Código inválido: use o formato DT-XXXX-XXXX-XXXX' }, { 'Cache-Control': 'no-store' })
+        : html(400, page('Código inválido', `<h1>Código inválido</h1><p class="sub">O código deve ter o formato <code>DT-XXXX-XXXX-XXXX</code>.</p>${searchForm()}`));
     }
     const result = toPublicVerification(s.certificates.verify(code));
     if (isApi) return json(result.status === 'not_found' ? 404 : 200, result, { 'Cache-Control': 'no-store' });
@@ -233,7 +233,7 @@ export function createHttpServer(s: Services, options: HttpOptions = {}): http.S
 
   const trustProxy = options.trustProxy ?? s.config.trustProxy;
 
-  /** Limite por IP de origem. X-Forwarded-For só é lido com GEO_TRUST_PROXY=true. */
+  /** Limite por IP de origem. X-Forwarded-For só é lido com DEVTRILHAS_TRUST_PROXY=true. */
   const limited = (ip: string): boolean => {
     const t = now();
     if (hits.size > MAX_TRACKED_IPS) {
@@ -268,7 +268,7 @@ export function createHttpServer(s: Services, options: HttpOptions = {}): http.S
       }
       send(route(s, req.method ?? 'GET', req.url ?? '/'));
     } catch (error) {
-      if (!(error instanceof GeoError) || error.code === 'INTERNAL' || error.code === 'STORAGE') {
+      if (!(error instanceof AppError) || error.code === 'INTERNAL' || error.code === 'STORAGE') {
         s.logger.error('falha na requisição HTTP', {
           url: req.url?.slice(0, 100),
           error: error instanceof Error ? (error.stack ?? error.message) : String(error),
