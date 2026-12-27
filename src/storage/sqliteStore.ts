@@ -30,8 +30,12 @@ export class SqliteStore<T> implements Store<T> {
   ) {}
 
   read(): T {
-    const row = this.db.prepare('SELECT value FROM state WHERE key = ?').get(this.key) as { value: string } | undefined;
-    return row ? (JSON.parse(row.value) as T) : this.initial();
+    try {
+      const row = this.db.prepare('SELECT value FROM state WHERE key = ?').get(this.key) as { value: string } | undefined;
+      return row ? (JSON.parse(row.value) as T) : this.initial();
+    } catch (error) {
+      throw new StorageError(`Falha ao ler "${this.key}"`, { cause: String(error) });
+    }
   }
 
   update<R>(mutator: (draft: T) => R): R {
