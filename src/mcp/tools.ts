@@ -59,7 +59,7 @@ export function buildTools(s: Services): ToolDefinition[] {
     enum: ['iniciante', 'intermediario', 'avancado'],
   });
 
-  return [
+  const tools: ToolDefinition[] = [
     {
       name: 'list_technologies',
       description: 'Lista as tecnologias disponíveis, com título, níveis, quantidade de módulos e carga horária',
@@ -403,7 +403,11 @@ export function buildTools(s: Services): ToolDefinition[] {
       },
     },
   ];
+  return s.config.sharedMode ? tools.filter((t) => !ADMIN_TOOLS.has(t.name)) : tools;
 }
+
+/** Ferramentas que expõem ou apagam dados de terceiros. No modo compartilhado só existem na CLI. */
+const ADMIN_TOOLS = new Set(['revoke_certificate', 'delete_user_data', 'list_certificates', 'get_leaderboard']);
 
 /** Valida e executa uma ferramenta; erros de domínio viram respostas `isError` legíveis. */
 export function executeTool(
