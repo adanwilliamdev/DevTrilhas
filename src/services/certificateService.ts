@@ -250,6 +250,33 @@ export class CertificateService {
     });
   }
 
+  /**
+   * Converte certificados v2 íntegros para o v3 e regrava o HTML (a impressão digital muda).
+   * O v1 não é convertido porque a assinatura dele não cobre o nome do titular.
+   * Uma revogação apagada ANTES da conversão não é detectável.
+   */
+  upgradeCertificates(): { upgraded: number; skipped: number } {
+    const done: Certificate[] = [];
+    let skipped = 0;
+    this.store.update((state) => {
+      for (const c of Object.values(state.certificates)) {
+        if (c.sigVersion === 3) continue;
+        const revocation = this.revocationState(c);
+        if (c.sigVersion !== 2 || !this.signatureMatches(c) || revocation === 'tampered') {
+          skipped += 1;
+          continue;
+        }
+        c.sigVersion = 3;
+        c.signature = this.sign(c);
+        if (revocation === 'active') c.statusSignature = this.signStatus(c);
+        else c.revocationSignature = this.signRevocation(c);
+        done.push(c);
+      }
+    });
+    for (const c of done) this.buildResult(c, this.trails.getTrail(c.tech).title, true);
+    return { upgraded: done.length, skipped };
+  }
+
   listCertificates(filter: { userName?: string; tech?: string; includeRevoked?: boolean } = {}): Certificate[] {
     const userId = filter.userName ? ProgressService.userIdFor(filter.userName) : undefined;
     const tech = filter.tech ? this.trails.resolveTech(filter.tech) : undefined;
