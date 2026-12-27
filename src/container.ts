@@ -58,11 +58,18 @@ function loadOrCreateSecret(dataDir: string): string {
   throw new Error(`Segredo de assinatura ilegível em ${file}. Corrija ou remova o arquivo.`);
 }
 
+/** Mantém o `geo.db` de instalações que já o utilizam. */
+function databaseFile(dataDir: string): string {
+  const current = path.join(dataDir, 'devtrilhas.db');
+  const legacy = path.join(dataDir, 'geo.db');
+  return !fs.existsSync(current) && fs.existsSync(legacy) ? legacy : current;
+}
+
 /** Monta o grafo de dependências a partir da configuração (persistente ou em memória). */
 export function createServices(config: AppConfig, logger: Logger): Services {
   const { dataDir } = config;
 
-  const db = dataDir ? openDatabase(path.join(dataDir, 'geo.db')) : null;
+  const db = dataDir ? openDatabase(databaseFile(dataDir)) : null;
   const makeStore = <T>(key: string, initial: () => T): Store<T> => {
     if (!db || !dataDir) return new MemoryStore(initial());
     const store = new SqliteStore(db, key, initial);
