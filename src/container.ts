@@ -3,7 +3,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { AppConfig } from './config';
 import { Logger } from './logger';
-import { JsonFileStore, MemoryStore, Store } from './storage/store';
+import { openDatabase, SqliteStore } from './storage/sqliteStore';
+import { MemoryStore, Store } from './storage/store';
 import { ChallengeService } from './services/challengeService';
 import { CertificateService, CertificateState, emptyCertificateState } from './services/certificateService';
 import { ProgressService } from './services/progressService';
@@ -61,16 +62,16 @@ function loadOrCreateSecret(dataDir: string): string {
 export function createServices(config: AppConfig, logger: Logger): Services {
   const { dataDir } = config;
 
-  const progressStore: Store<ProgressState> = dataDir
-    ? new JsonFileStore(path.join(dataDir, 'progress.json'), emptyProgressState, logger)
-    : new MemoryStore(emptyProgressState());
-  const certificateStore: Store<CertificateState> = dataDir
-    ? new JsonFileStore(path.join(dataDir, 'certificates.json'), emptyCertificateState, logger)
-    : new MemoryStore(emptyCertificateState());
-
-  const quizStore: Store<OpenQuizState> = dataDir
-    ? new JsonFileStore(path.join(dataDir, 'open-quizzes.json'), emptyOpenQuizState, logger)
-    : new MemoryStore(emptyOpenQuizState());
+  const db = dataDir ? openDatabase(path.join(dataDir, 'geo.db')) : null;
+  const makeStore = <T>(key: string, initial: () => T): Store<T> => {
+    if (!db || !dataDir) return new MemoryStore(initial());
+    const store = new SqliteStore(db, key, initial);
+    store.importLegacy(path.join(dataDir, `${key}.json`), logger);
+    return store;
+  };
+  const progressStore = makeStore<ProgressState>('progress', emptyProgressState);
+  const certificateStore = makeStore<CertificateState>('certificates', emptyCertificateState);
+  const quizStore = makeStore<OpenQuizState>('open-quizzes', emptyOpenQuizState);
 
   const trails = new TrailService();
   const challenges = new ChallengeService({ trails, passScore: config.passScore });
