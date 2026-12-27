@@ -33,6 +33,6 @@ jobs:
     needs: test
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t geo-explorer:ci .
+      - run: docker build -t devtrilhas:ci .
       - name: Verifica a CLI dentro da imagem
-        run: docker run --rm geo-explorer:ci --version
+        run: docker run --rm devtrilhas:ci --version
