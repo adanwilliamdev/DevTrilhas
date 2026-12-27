@@ -20,6 +20,8 @@ export interface QuizQuestionRecord {
   /** true quando a questão já foi acertada ao menos uma vez. */
   correct: boolean;
   firstCorrectAt?: string;
+  /** Último envio desta questão; define quando ela volta a contar para a aprovação do nível. */
+  lastAttemptAt?: string;
   xpAwarded: number;
 }
 
@@ -30,6 +32,8 @@ export interface QuizRecord {
   taken: number;
   passed: number;
   perfect: number;
+  /** Quizzes aprovados por trilha (ausente em registros antigos). */
+  passedByTech?: Record<string, number>;
   /** Níveis com quiz aprovado, no formato "trilha:nivel". */
   passedLevels?: string[];
 }
