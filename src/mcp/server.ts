@@ -11,7 +11,7 @@ import {
   ReadResourceRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 import { Services } from '../container';
-import { GeoError } from '../errors';
+import { AppError } from '../errors';
 import { SERVER_NAME, VERSION } from '../version';
 import { getPrompt, listPrompts } from './prompts';
 import { listResources, readResource } from './resources';
@@ -25,7 +25,7 @@ export async function createServer(services: Services): Promise<Server> {
   /** Converte erros de domínio em erros JSON-RPC (para resources/prompts, que não têm `isError`). */
   const toMcpError = (error: unknown): Error => {
     if (error instanceof McpError) return error;
-    if (error instanceof GeoError) {
+    if (error instanceof AppError) {
       const invalid = error.code === 'NOT_FOUND' || error.code === 'VALIDATION';
       return new McpError(invalid ? ErrorCode.InvalidParams : ErrorCode.InternalError, error.message);
     }
