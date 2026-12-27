@@ -164,9 +164,11 @@ Aceita apenas `GET` e `HEAD`, aplica CSP restritiva e limita a 60 requisições 
 
 ```text
 Cliente MCP ── stdio ──► mcp/ (tools, resources, prompts) ─┐
-                                                           ├─► services/ ─► storage/ (JSON ou memória)
+                                                           ├─► services/ ─► storage/ (SQLite ou memória)
 Navegador ──── HTTP ───► http/ (somente leitura) ──────────┘        └─────► data/ (catálogo)
 ```
+
+Os dados ficam em um único `geo.db`, com um documento JSON por tipo (progresso, certificados e quizzes em aberto), atualizado em transação. Ranking e recomendações ficam em `services/leaderboard.ts` e `services/recommendations.ts`.
 
 Os serviços recebem armazenamento, relógio e sorteio por injeção de dependências, o que torna os testes determinísticos.
 
@@ -197,20 +199,21 @@ npm run verify   # lint, typecheck, testes e build
 npm run smoke    # servidor real via stdio e HTTP
 ```
 
-São 155 testes com Jest. O CI executa em Node 22 e 24 e valida a imagem Docker.
+São 166 testes com Jest. O CI executa em Node 22 e 24 e valida a imagem Docker.
 
 ## Limitações
 
 - **Sem autenticação:** o usuário é identificado pelo nome. Use apenas em ambientes confiáveis.
 - **Progresso declarado pelo cliente:** o servidor não executa código nem confirma que um módulo foi estudado. O certificado atesta registros na plataforma, não competência auditada.
-- **Banco de quizzes público:** o gabarito está no repositório, e um quiz reprovado pode ser refeito.
-- **Persistência em JSON:** adequada para uso local; o arquivo é regravado a cada operação.
+- **Banco de quizzes público:** o gabarito está no repositório. Um quiz pode ser refeito, mas a questão só volta a contar para o nível após 24 h.
+- **Persistência simples:** cada documento é regravado por inteiro e a gravação é síncrona; adequada para poucos usuários.
 
 ## Roadmap
 
 - [ ] Correção automática de desafios em ambiente isolado
 - [ ] Transporte Streamable HTTP com autenticação
-- [ ] Persistência em SQLite ou PostgreSQL
+- [x] Persistência em SQLite
+- [ ] Tabelas próprias ou PostgreSQL para muitos usuários
 - [ ] QR code e PDF no certificado
 - [ ] Repetição espaçada nos quizzes
 
