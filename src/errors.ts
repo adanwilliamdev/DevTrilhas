@@ -1,7 +1,7 @@
 export type ErrorCode = 'VALIDATION' | 'NOT_FOUND' | 'PRECONDITION' | 'STORAGE' | 'INTERNAL';
 
 /** Erro de domínio: mensagens são seguras para exibir ao usuário final / ao assistente de IA. */
-export class GeoError extends Error {
+export class AppError extends Error {
   constructor(
     readonly code: ErrorCode,
     message: string,
@@ -12,26 +12,26 @@ export class GeoError extends Error {
   }
 }
 
-export class ValidationError extends GeoError {
+export class ValidationError extends AppError {
   constructor(message: string, details?: Record<string, unknown>) {
     super('VALIDATION', message, details);
   }
 }
 
-export class NotFoundError extends GeoError {
+export class NotFoundError extends AppError {
   constructor(message: string, details?: Record<string, unknown>) {
     super('NOT_FOUND', message, details);
   }
 }
 
 /** A operação é válida, mas o estado atual não permite (ex.: pré-requisitos pendentes). */
-export class PreconditionError extends GeoError {
+export class PreconditionError extends AppError {
   constructor(message: string, details?: Record<string, unknown>) {
     super('PRECONDITION', message, details);
   }
 }
 
-export class StorageError extends GeoError {
+export class StorageError extends AppError {
   constructor(message: string, details?: Record<string, unknown>) {
     super('STORAGE', message, details);
   }
