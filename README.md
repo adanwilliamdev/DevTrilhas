@@ -21,7 +21,7 @@
 
 O Geo-Explorer conecta um assistente de IA, via [Model Context Protocol](https://modelcontextprotocol.io), a uma plataforma de estudo:
 
-- **9 trilhas, 77 módulos, 39 desafios e 120 questões**, com pré-requisitos e busca por assunto.
+- **9 trilhas, 77 módulos, 39 desafios e 250 questões**, com pré-requisitos e busca por assunto.
 - **Quizzes corrigidos no servidor**, com identificador de uso único e XP apenas no acerto de primeira.
 - **Progresso e gamificação**: XP, ranks, sequência de dias, conquistas e ranking.
 - **Certificados assinados com HMAC-SHA256**, com revogação e detecção de adulteração.
@@ -44,7 +44,9 @@ O MCP roda por stdio, sem interface. As telas abaixo são da verificação públ
 
 ## Início rápido
 
-Requer **Node.js 22 ou superior**.
+Requer **Node.js 22.13 ou superior** (usa `node:sqlite`, que ainda exibe um aviso de recurso experimental em algumas versões).
+
+Os dados ficam em `<GEO_DATA_DIR>/geo.db`. Arquivos `.json` de versões anteriores são importados e removidos na primeira execução: faça backup antes e atualize todos os processos juntos.
 
 ```bash
 git clone https://github.com/adanwilliamdev/Geo-Explorer.git
@@ -141,6 +143,8 @@ enroll → complete_module → submit_challenge → generate_quiz → submit_qui
 - **Quiz:** `generate_quiz` devolve um `quizId` válido por 1 hora. `submit_quiz` exige todas as questões e aceita um único envio. Quizzes em aberto sobrevivem a reinícios. Para aprovar um nível, só contam questões inéditas ou sem tentativa nas últimas 24 h.
 - **Alcance:** o certificado registra estudo. Módulos e desafios são autodeclarados; não é prova supervisionada.
 - **Modo compartilhado:** `GEO_SHARED_MODE=true` oculta do MCP revogação, exclusão, listagem e ranking (use `geo-explorer revoke` e `delete-user`). Não autentica pessoas: nomes iguais compartilham o progresso.
+- **Uma pessoa por processo:** `GEO_USER="Ana Lima"` faz o MCP agir só em nome dela. Não protege contra quem acessa os arquivos ou a CLI.
+- **Certificados antigos:** `geo-explorer upgrade-certificates` converte os v2 para o formato atual (a impressão digital muda).
 - **XP:** módulos valem 10 XP por hora; desafios, 50/100/200 XP conforme o nível e a nota; quizzes, 5/10/20 XP por acerto na primeira tentativa.
 - **Verificação:** `valid`, `revoked`, `tampered` ou `not_found`. Também por linha de comando: `node dist/index.js verify <código>`.
 
@@ -172,7 +176,9 @@ Variáveis de ambiente (veja `.env.example`):
 
 | Variável | Padrão | Descrição |
 | -------- | ------ | --------- |
-| `GEO_DATA_DIR` | `~/.geo-explorer` | Pasta de dados (`progress.json`, `certificates.json`, `secret.key`). `:memory:` desativa a persistência |
+| `GEO_DATA_DIR` | `~/.geo-explorer` | Pasta de dados (`geo.db`, `secret.key`, `certificates/`). `:memory:` desativa a persistência |
+| `GEO_USER` | — | Nome da pessoa; o MCP só age em nome dela |
+| `GEO_SHARED_MODE` | `false` | Oculta do MCP as ferramentas administrativas |
 | `GEO_CERT_SECRET` | gerado em `secret.key` (0600) | Segredo HMAC (≥ 16 caracteres) |
 | `GEO_STRICT_CERTIFICATES` | `false` | Só emite certificados com conclusão comprovada |
 | `GEO_PASS_SCORE` | `70` | Nota mínima (1–100) para aprovar um desafio |
