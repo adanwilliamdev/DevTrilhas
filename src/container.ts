@@ -7,7 +7,7 @@ import { JsonFileStore, MemoryStore, Store } from './storage/store';
 import { ChallengeService } from './services/challengeService';
 import { CertificateService, CertificateState, emptyCertificateState } from './services/certificateService';
 import { ProgressService } from './services/progressService';
-import { QuizService } from './services/quizService';
+import { emptyOpenQuizState, OpenQuizState, QuizService } from './services/quizService';
 import { emptyProgressState, ProgressState } from './services/progressTypes';
 import { SearchService } from './services/searchService';
 import { TrailService } from './services/trailService';
@@ -68,9 +68,13 @@ export function createServices(config: AppConfig, logger: Logger): Services {
     ? new JsonFileStore(path.join(dataDir, 'certificates.json'), emptyCertificateState, logger)
     : new MemoryStore(emptyCertificateState());
 
+  const quizStore: Store<OpenQuizState> = dataDir
+    ? new JsonFileStore(path.join(dataDir, 'open-quizzes.json'), emptyOpenQuizState, logger)
+    : new MemoryStore(emptyOpenQuizState());
+
   const trails = new TrailService();
   const challenges = new ChallengeService({ trails, passScore: config.passScore });
-  const quizzes = new QuizService({ trails, passScore: config.passScore });
+  const quizzes = new QuizService({ trails, passScore: config.passScore, store: quizStore });
   const progress = new ProgressService({ store: progressStore, trails, challenges, quizzes, timezone: config.timezone });
   const certificates = new CertificateService({
     store: certificateStore,
