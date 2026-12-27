@@ -26,6 +26,8 @@ export interface AppConfig {
   trustProxy: boolean;
   /** true quando várias pessoas usam o servidor: oculta as ferramentas administrativas do MCP. */
   sharedMode: boolean;
+  /** Quando definido, o MCP só age em nome desta pessoa. */
+  lockedUser: string | null;
 }
 
 type Env = Record<string, string | undefined>;
@@ -72,6 +74,10 @@ export function loadConfig(env: Env = process.env): AppConfig {
   if (!Number.isInteger(httpPort) || httpPort < 0 || httpPort > 65535) {
     throw new ValidationError('GEO_HTTP_PORT deve ser um inteiro entre 0 e 65535');
   }
+  const lockedUser = env.GEO_USER?.trim() || null;
+  if (lockedUser !== null && !/[\p{L}\p{N}].*/u.test(lockedUser.length >= 3 ? lockedUser : '')) {
+    throw new ValidationError('GEO_USER deve ter pelo menos 3 caracteres, com letras ou números');
+  }
   const httpHost = env.GEO_HTTP_HOST?.trim() || '127.0.0.1';
 
   return {
@@ -84,6 +90,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
     httpPort,
     httpHost,
     trustProxy: parseBool(env, 'GEO_TRUST_PROXY', false),
+    lockedUser,
     sharedMode: parseBool(env, 'GEO_SHARED_MODE', false),
   };
 }
