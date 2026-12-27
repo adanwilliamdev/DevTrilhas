@@ -24,6 +24,8 @@ export interface AppConfig {
   httpHost: string;
   /** true somente atrás de um proxy reverso confiável. */
   trustProxy: boolean;
+  /** true quando várias pessoas usam o servidor: oculta as ferramentas administrativas do MCP. */
+  sharedMode: boolean;
 }
 
 type Env = Record<string, string | undefined>;
@@ -82,5 +84,6 @@ export function loadConfig(env: Env = process.env): AppConfig {
     httpPort,
     httpHost,
     trustProxy: parseBool(env, 'GEO_TRUST_PROXY', false),
+    sharedMode: parseBool(env, 'GEO_SHARED_MODE', false),
   };
 }
