@@ -227,7 +227,7 @@ describe('CertificateService: nome assinado, exclusão de arquivos e emissão at
     const store = new MemoryStore<CertificateState>(emptyCertificateState());
     const svc = new CertificateService({ store, secret: SECRET });
     const issued = svc.issueCertificate('Ana Costa', 'node', 'iniciante').certificate;
-    expect(issued.sigVersion).toBe(2);
+    expect(issued.sigVersion).toBe(3);
 
     store.update((state) => {
       state.certificates[issued.id].userName = 'Maria Souza';
