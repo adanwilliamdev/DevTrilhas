@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import quizzesData from '../data/quizzes.json';
 import { GeoError, NotFoundError, ValidationError } from '../errors';
 import { Level, LEVELS } from '../types';
+import { MemoryStore, Store } from '../storage/store';
 import { tryParseLevel } from '../validation';
 import trailServiceDefault, { TrailService } from './trailService';
 
@@ -87,6 +88,8 @@ export interface QuizServiceOptions {
   trails?: TrailService;
   rng?: () => number;
   passScore?: number;
+  /** Onde guardar os quizzes em aberto (padrão: memória). */
+  store?: Store<OpenQuizState>;
 }
 
 export const QUIZ_XP_BY_LEVEL: Record<Level, number> = { iniciante: 5, intermediario: 10, avancado: 20 };
@@ -98,6 +101,14 @@ export const QUIZ_MAX_ANSWERS = 20;
 /** Validade de um quiz gerado e ainda não respondido. */
 export const QUIZ_TTL_MS = 60 * 60 * 1000;
 const MAX_OPEN_QUIZZES = 1000;
+/** Intervalo para uma questão já tentada voltar a contar na aprovação de um nível. */
+export const QUIZ_RETRY_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
+export interface OpenQuizState {
+  quizzes: Record<string, { questionIds: string[]; expiresAt: number }>;
+}
+
+export const emptyOpenQuizState = (): OpenQuizState => ({ quizzes: {} });
 
 export class QuizService {
   private readonly questions: QuizQuestion[];
@@ -105,12 +116,13 @@ export class QuizService {
   private readonly trails: TrailService;
   private readonly rng: () => number;
   private readonly passScore: number;
-  private readonly open = new Map<string, { questionIds: string[]; expiresAt: number }>();
+  private readonly open: Store<OpenQuizState>;
 
   constructor(options: QuizServiceOptions = {}) {
     this.trails = options.trails ?? trailServiceDefault;
     this.rng = options.rng ?? Math.random;
     this.passScore = options.passScore ?? 70;
+    this.open = options.store ?? new MemoryStore<OpenQuizState>(emptyOpenQuizState());
     const raw = options.questions ?? (quizzesData as unknown as RawQuizQuestion[]);
 
     this.questions = raw.map((q) => {
@@ -191,8 +203,13 @@ export class QuizService {
     const picked = [...fresh, ...repeats].slice(0, count);
 
     const quizId = randomUUID();
-    if (this.open.size >= MAX_OPEN_QUIZZES) this.open.delete(this.open.keys().next().value as string);
-    this.open.set(quizId, { questionIds: picked.map((q) => q.id), expiresAt: Date.now() + QUIZ_TTL_MS });
+    this.open.update((state) => {
+      const now = Date.now();
+      for (const [id, quiz] of Object.entries(state.quizzes)) if (quiz.expiresAt < now) delete state.quizzes[id];
+      const ids = Object.keys(state.quizzes);
+      if (ids.length >= MAX_OPEN_QUIZZES) delete state.quizzes[ids[0]];
+      state.quizzes[quizId] = { questionIds: picked.map((q) => q.id), expiresAt: now + QUIZ_TTL_MS };
+    });
 
     return {
       quizId,
@@ -207,17 +224,19 @@ export class QuizService {
 
   /** Corrige um quiz gerado por `generate`: exige todas as questões dele e só aceita um envio. */
   submit(quizId: string, answers: QuizAnswer[]): QuizEvaluation {
-    const quiz = this.open.get(quizId);
-    if (!quiz || quiz.expiresAt < Date.now()) {
-      this.open.delete(quizId);
-      throw new NotFoundError('Quiz inexistente, expirado ou já respondido. Gere um novo com generate_quiz.');
-    }
+    const gone = 'Quiz inexistente, expirado ou já respondido. Gere um novo com generate_quiz.';
+    const quiz = this.open.read().quizzes[quizId];
+    if (!quiz || quiz.expiresAt < Date.now()) throw new NotFoundError(gone);
     const sent = new Set(answers.map((a) => a.questionId.trim()));
     if (answers.length !== quiz.questionIds.length || !quiz.questionIds.every((id) => sent.has(id))) {
       throw new ValidationError('Responda exatamente as questões do quiz gerado');
     }
     const evaluation = this.evaluate(answers); // se lançar, o quiz continua aberto para correção
-    this.open.delete(quizId);
+    // Verifica e remove na mesma seção crítica: dois processos não corrigem o mesmo quiz.
+    this.open.update((state) => {
+      if (!state.quizzes[quizId]) throw new NotFoundError(gone);
+      delete state.quizzes[quizId];
+    });
     return evaluation;
   }
 
