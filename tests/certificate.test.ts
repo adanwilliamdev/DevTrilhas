@@ -14,7 +14,7 @@ describe('CertificateService', () => {
     expect(result.certificate.tech).toBe('java');
     expect(result.certificate.level).toBe('completo');
     expect(result.certificate.valid).toBe(true);
-    expect(result.certificate.id).toMatch(/^GEO-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+    expect(result.certificate.id).toMatch(/^DT-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
     expect(result.message).toContain('emitido com sucesso');
     expect(result.alreadyIssued).toBe(false);
   });

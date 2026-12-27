@@ -25,7 +25,7 @@ describe('CLI', () => {
     expect(a.out.join('')).toBe(`${VERSION}\n`);
     const b = makeIo();
     expect(await runCli(['--help'], b.io)).toBe(0);
-    expect(b.out.join('')).toContain('GEO_DATA_DIR');
+    expect(b.out.join('')).toContain('DEVTRILHAS_DATA_DIR');
   });
 
   test('sem argumentos inicia o servidor e não escreve nada no stdout', async () => {

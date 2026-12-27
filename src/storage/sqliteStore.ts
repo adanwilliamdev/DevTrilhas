@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { GeoError, StorageError } from '../errors';
+import { AppError, StorageError } from '../errors';
 import { Logger } from '../logger';
 import { Store } from './store';
 
@@ -52,7 +52,7 @@ export class SqliteStore<T> implements Store<T> {
         throw error;
       }
     } catch (error) {
-      if (error instanceof GeoError) throw error;
+      if (error instanceof AppError) throw error;
       throw new StorageError(`Falha ao gravar "${this.key}"`, { cause: String(error) });
     }
   }

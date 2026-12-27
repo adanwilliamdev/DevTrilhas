@@ -73,7 +73,7 @@ test('modo compartilhado oculta as ferramentas administrativas', () => {
 
 test('quiz aberto sobrevive ao reinício e só pode ser enviado uma vez', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'geo-'));
-  const start = () => createServices(loadConfig({ GEO_DATA_DIR: dir }), silentLogger);
+  const start = () => createServices(loadConfig({ DEVTRILHAS_DATA_DIR: dir }), silentLogger);
   const quiz = start().quizzes.generate({ tech: 'java', count: 3 });
   const answers = answersFor(quiz.questions.map((q) => q.id), true);
   expect(start().quizzes.submit(quiz.quizId, answers).correct).toBe(3);
@@ -96,14 +96,14 @@ test('migra o JSON antigo para o SQLite e remove o arquivo', () => {
   old.progress.completeModule('Ana Lima', 'java-sintaxe-basica');
   const users = { 'ana-lima': { id: 'ana-lima', name: 'Ana Lima', xp: 7, modules: {}, challenges: {}, achievements: {}, enrollments: {}, activityDays: [] } };
   fs.writeFileSync(path.join(dir, 'progress.json'), JSON.stringify({ version: 1, users }));
-  const config = loadConfig({ GEO_DATA_DIR: dir });
+  const config = loadConfig({ DEVTRILHAS_DATA_DIR: dir });
   expect(createServices(config, silentLogger).progress.hasUser('Ana Lima')).toBe(true);
   expect(fs.existsSync(path.join(dir, 'progress.json'))).toBe(false);
   expect(createServices(config, silentLogger).progress.hasUser('Ana Lima')).toBe(true);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('GEO_USER impede agir em nome de outra pessoa', () => {
+test('DEVTRILHAS_USER impede agir em nome de outra pessoa', () => {
   const s = makeServices();
   const tools = buildTools({ ...s, config: { ...s.config, lockedUser: 'Ana Lima' } });
   const enroll = tools.find((t) => t.name === 'enroll')!;
@@ -128,6 +128,23 @@ test('certificado v2 convertido fica protegido', () => {
   expect(certificates.upgradeCertificates()).toEqual({ upgraded: 1, skipped: 0 });
   expect(certificates.verify(id).status).toBe('valid');
   expect(store.read().certificates[id].sigVersion).toBe(3);
+});
+
+test('nomes antigos continuam aceitos', async () => {
+  expect(loadConfig({ GEO_DATA_DIR: ':memory:', GEO_PASS_SCORE: '80' }).passScore).toBe(80);
+  expect(loadConfig({ GEO_PASS_SCORE: '80', DEVTRILHAS_PASS_SCORE: '90' }).passScore).toBe(90);
+
+  const store = new MemoryStore(emptyCertificateState());
+  const secret = 'segredo-de-teste-123456';
+  const certificates = new CertificateService({ store, secret });
+  const issued = certificates.issueCertificate('Ana Lima', 'java').certificate;
+  const id = issued.id.replace(/^DT-/, 'GEO-');
+  store.update((state) => {
+    const payload = JSON.stringify(['v2', id, issued.userId, issued.tech, issued.level, issued.issuedAt, issued.basis, issued.userName]);
+    const signature = createHmac('sha256', secret).update(payload).digest('hex');
+    state.certificates = { [id]: { ...issued, id, sigVersion: 2, statusSignature: undefined, signature } };
+  });
+  expect(certificates.verify(id).status).toBe('valid');
 });
 
 test('CLI: porta vazia é erro; revoke e delete-user funcionam', async () => {

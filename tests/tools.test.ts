@@ -132,12 +132,12 @@ describe('resources e prompts MCP', () => {
     const { services } = setup();
     const resources = listResources(services);
     expect(resources.length).toBe(10);
-    expect(JSON.parse(readResource(services, 'geo://trails').text).length).toBe(9);
-    const md = readResource(services, 'geo://trails/java');
+    expect(JSON.parse(readResource(services, 'devtrilhas://trails').text).length).toBe(9);
+    const md = readResource(services, 'devtrilhas://trails/java');
     expect(md.mimeType).toBe('text/markdown');
     expect(md.text).toContain('# Trilha Java Developer');
     expect(md.text).toContain('## Avancado');
-    expect(() => readResource(services, 'geo://trails/cobol')).toThrow('Recurso não encontrado');
+    expect(() => readResource(services, 'devtrilhas://trails/cobol')).toThrow('Recurso não encontrado');
     expect(() => readResource(services, 'http://x')).toThrow('Recurso não encontrado');
   });
 

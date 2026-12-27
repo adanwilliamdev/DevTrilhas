@@ -50,7 +50,7 @@ describe('servidor HTTP público', () => {
     expect(home.headers['x-content-type-options']).toBe('nosniff');
     expect(home.headers['content-security-policy']).toContain("default-src 'none'");
     expect(home.headers['x-frame-options']).toBe('DENY');
-    expect(home.body).toContain('GEO-XXXX-XXXX-XXXX');
+    expect(home.body).toContain('DT-XXXX-XXXX-XXXX');
   });
 
   test('verificação em HTML: válido, com todo texto dinâmico escapado', async () => {

@@ -47,13 +47,13 @@ describe('loadConfig', () => {
     expect(c.passScore).toBe(70);
     expect(c.strictCertificates).toBe(false);
     expect(c.logLevel).toBe('info');
-    expect(c.dataDir).toContain('.geo-explorer');
+    expect(c.dataDir).toMatch(/\.(devtrilhas|geo-explorer)$/);
   });
 
   test('valores customizados e modo memória', () => {
     const c = loadConfig({
-      GEO_DATA_DIR: ':memory:', GEO_STRICT_CERTIFICATES: 'TRUE', GEO_PASS_SCORE: '80',
-      GEO_LOG_LEVEL: 'debug', GEO_CERT_SECRET: 'x'.repeat(20),
+      DEVTRILHAS_DATA_DIR: ':memory:', DEVTRILHAS_STRICT_CERTIFICATES: 'TRUE', DEVTRILHAS_PASS_SCORE: '80',
+      DEVTRILHAS_LOG_LEVEL: 'debug', DEVTRILHAS_CERT_SECRET: 'x'.repeat(20),
     });
     expect(c.dataDir).toBe(null);
     expect(c.strictCertificates).toBe(true);
@@ -62,10 +62,10 @@ describe('loadConfig', () => {
   });
 
   test('rejeita valores inválidos', () => {
-    expect(() => loadConfig({ GEO_PASS_SCORE: '0' })).toThrow('GEO_PASS_SCORE');
-    expect(() => loadConfig({ GEO_STRICT_CERTIFICATES: 'talvez' })).toThrow('GEO_STRICT_CERTIFICATES');
-    expect(() => loadConfig({ GEO_LOG_LEVEL: 'tudo' })).toThrow('GEO_LOG_LEVEL');
-    expect(() => loadConfig({ GEO_CERT_SECRET: 'curto' })).toThrow('16 caracteres');
-    expect(() => loadConfig({ GEO_TIMEZONE: 'Marte/Olimpo' })).toThrow('GEO_TIMEZONE');
+    expect(() => loadConfig({ DEVTRILHAS_PASS_SCORE: '0' })).toThrow('DEVTRILHAS_PASS_SCORE');
+    expect(() => loadConfig({ DEVTRILHAS_STRICT_CERTIFICATES: 'talvez' })).toThrow('DEVTRILHAS_STRICT_CERTIFICATES');
+    expect(() => loadConfig({ DEVTRILHAS_LOG_LEVEL: 'tudo' })).toThrow('DEVTRILHAS_LOG_LEVEL');
+    expect(() => loadConfig({ DEVTRILHAS_CERT_SECRET: 'curto' })).toThrow('16 caracteres');
+    expect(() => loadConfig({ DEVTRILHAS_TIMEZONE: 'Marte/Olimpo' })).toThrow('DEVTRILHAS_TIMEZONE');
   });
 });

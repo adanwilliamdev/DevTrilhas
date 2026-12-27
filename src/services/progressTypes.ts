@@ -82,7 +82,7 @@ const RANK_TITLES: Array<{ from: number; title: string }> = [
   { from: 3, title: 'Desbravador' },
   { from: 5, title: 'Navegador' },
   { from: 8, title: 'Cartógrafo' },
-  { from: 12, title: 'Mestre Geo' },
+  { from: 12, title: 'Mestre das Trilhas' },
 ];
 
 export function rankFor(xp: number): Rank {

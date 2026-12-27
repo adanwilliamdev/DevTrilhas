@@ -31,7 +31,7 @@ export function makeServices(options: { strict?: boolean } = {}): TestServices {
     clock,
   });
   const search = new SearchService(trails, challenges);
-  const config = loadConfig({ GEO_DATA_DIR: ':memory:', GEO_LOG_LEVEL: 'silent' });
+  const config = loadConfig({ DEVTRILHAS_DATA_DIR: ':memory:', DEVTRILHAS_LOG_LEVEL: 'silent' });
   return { config, logger: silentLogger, trails, challenges, quizzes, progress, certificates, search, clockState };
 }
 

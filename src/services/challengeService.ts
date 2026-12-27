@@ -1,5 +1,5 @@
 import challengesData from '../data/challenges.json';
-import { GeoError, NotFoundError, ValidationError } from '../errors';
+import { AppError, NotFoundError, ValidationError } from '../errors';
 import { Difficulty, DIFFICULTY_BY_LEVEL, Level, LEVELS } from '../types';
 import { suggestionSuffix, tryParseLevel } from '../validation';
 import trailService, { TrailService } from './trailService';
@@ -79,7 +79,7 @@ export class ChallengeService {
     const seen = new Set<string>();
     for (const c of raw) {
       const fail = (m: string): never => {
-        throw new GeoError('INTERNAL', `Desafio inválido "${c.id}": ${m}`);
+        throw new AppError('INTERNAL', `Desafio inválido "${c.id}": ${m}`);
       };
       if (seen.has(c.id)) fail('id duplicado');
       seen.add(c.id);

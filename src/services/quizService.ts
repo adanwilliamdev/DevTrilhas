@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import quizzesData from '../data/quizzes.json';
-import { GeoError, NotFoundError, ValidationError } from '../errors';
+import { AppError, NotFoundError, ValidationError } from '../errors';
 import { Level, LEVELS } from '../types';
 import { MemoryStore, Store } from '../storage/store';
 import { tryParseLevel } from '../validation';
@@ -127,7 +127,7 @@ export class QuizService {
 
     this.questions = raw.map((q) => {
       const fail = (m: string): never => {
-        throw new GeoError('INTERNAL', `Questão de quiz inválida "${q.id}": ${m}`);
+        throw new AppError('INTERNAL', `Questão de quiz inválida "${q.id}": ${m}`);
       };
       if (this.byId.has(q.id)) fail('id duplicado');
       if (!this.trails.tryResolveTech(q.tech)) fail(`tecnologia desconhecida "${q.tech}"`);

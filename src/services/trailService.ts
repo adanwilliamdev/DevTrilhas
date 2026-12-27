@@ -1,5 +1,5 @@
 import trailsData from '../data/trails.json';
-import { GeoError, NotFoundError } from '../errors';
+import { AppError, NotFoundError } from '../errors';
 import { Level, LEVELS } from '../types';
 import { normalizeKey, parseLevel, suggestionSuffix } from '../validation';
 
@@ -73,7 +73,7 @@ const levelIndex = (level: Level): number => LEVELS.indexOf(level);
 /** Garante a consistência do catálogo na inicialização (falha cedo, com mensagem clara). */
 export function validateCatalog(catalog: Catalog): void {
   const fail = (message: string): never => {
-    throw new GeoError('INTERNAL', `Catálogo de trilhas inválido: ${message}`);
+    throw new AppError('INTERNAL', `Catálogo de trilhas inválido: ${message}`);
   };
   const seenIds = new Map<string, string>();
   const seenNames = new Map<string, string>();

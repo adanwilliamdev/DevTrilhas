@@ -205,7 +205,7 @@ describe('rankFor e computeStreak', () => {
     expect(rankFor(200).title).toBe('Desbravador');
     expect(rankFor(200).nextLevelXp).toBe(450);
     expect(rankFor(5000).title).toBe('Cartógrafo');
-    expect(rankFor(6050).title).toBe('Mestre Geo');
+    expect(rankFor(6050).title).toBe('Mestre das Trilhas');
   });
 
   test('streak', () => {

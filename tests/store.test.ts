@@ -28,7 +28,7 @@ describe('stores', () => {
     expect(store.read().items).toEqual(['a']);
   });
 
-  const open = (file = path.join(dir, 'geo.db')) => {
+  const open = (file = path.join(dir, 'devtrilhas.db')) => {
     const db = openDatabase(file);
     return { db, store: new SqliteStore<Doc>(db, 'doc', () => ({ items: [] })) };
   };
@@ -56,7 +56,7 @@ describe('stores', () => {
   });
 
   test('arquivo que não é um banco gera StorageError', () => {
-    const file = path.join(dir, 'geo.db');
+    const file = path.join(dir, 'devtrilhas.db');
     fs.writeFileSync(file, 'isto não é um banco SQLite'.repeat(20));
     expect(() => open(file)).toThrow(StorageError);
   });
@@ -69,7 +69,7 @@ describe('stores', () => {
   });
 
   test('gravações simultâneas de vários processos não se perdem', async () => {
-    const file = path.join(dir, 'geo.db');
+    const file = path.join(dir, 'devtrilhas.db');
     const writer = path.join(__dirname, 'fixtures', 'writer.ts');
     const run = (name: string) => promisify(execFile)(process.execPath, ['--import', 'tsx', writer, file, name]);
     await Promise.all(['a', 'b', 'c', 'd'].map(run));
@@ -81,13 +81,13 @@ describe('stores', () => {
   test('segredo: se outro processo já criou o secret.key, ele é reutilizado (nunca sobrescrito)', () => {
     const secretFile = path.join(dir, 'secret.key');
     fs.writeFileSync(secretFile, 'segredo-ja-existente-0123456789\n');
-    const config = loadConfig({ GEO_DATA_DIR: dir, GEO_LOG_LEVEL: 'silent' });
+    const config = loadConfig({ DEVTRILHAS_DATA_DIR: dir, DEVTRILHAS_LOG_LEVEL: 'silent' });
     createServices(config, silentLogger);
     expect(fs.readFileSync(secretFile, 'utf8').trim()).toBe('segredo-ja-existente-0123456789');
   });
 
   test('createServices persiste progresso e certificados entre execuções, com o mesmo segredo', () => {
-    const config = loadConfig({ GEO_DATA_DIR: dir, GEO_LOG_LEVEL: 'silent' });
+    const config = loadConfig({ DEVTRILHAS_DATA_DIR: dir, DEVTRILHAS_LOG_LEVEL: 'silent' });
     const first = createServices(config, silentLogger);
     first.progress.completeModule('Ana Costa', 'java-sintaxe-basica');
     const id = first.certificates.issueCertificate('Ana Costa', 'java').certificate.id;
