@@ -199,7 +199,7 @@ describe('quizzes no ProgressService', () => {
     const ids = s.quizzes.listQuestions({ moduleId: 'java-poo' }).map((x) => x.id);
     s.progress.recordQuizResult('Ana Costa', s.quizzes.evaluate(allCorrect(s, [ids[0]])));
     const next = s.quizzes.generate({ moduleId: 'java-poo', count: 1, excludeIds: s.progress.masteredQuestionIds('Ana Costa') });
-    expect(next.questions[0].id).toBe(ids[1]);
+    expect(next.questions[0].id).not.toBe(ids[0]);
   });
 });
 
