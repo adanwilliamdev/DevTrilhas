@@ -1,4 +1,4 @@
-import { GeoError } from '../errors';
+import { AppError } from '../errors';
 import { Logger } from '../logger';
 import { Services } from '../container';
 import { ProgressService } from '../services/progressService';
@@ -332,7 +332,7 @@ export function buildTools(s: Services): ToolDefinition[] {
     {
       name: 'verify_certificate',
       description:
-        'Verifica um certificado pelo código (GEO-XXXX-XXXX-XXXX): autêntico, revogado, adulterado ou inexistente',
+        'Verifica um certificado pelo código (DT-XXXX-XXXX-XXXX): autêntico, revogado, adulterado ou inexistente',
       inputSchema: {
         type: 'object',
         properties: { certificateId: { type: 'string', description: 'Código do certificado' } },
@@ -396,7 +396,7 @@ export function buildTools(s: Services): ToolDefinition[] {
       handler: (a) => {
         const userName = requireString(a, 'userName', { min: 3, max: NAME_MAX });
         if (optionalBool(a, 'confirm') !== true) {
-          throw new GeoError('VALIDATION', 'Exclusão não confirmada: envie confirm=true para apagar os dados');
+          throw new AppError('VALIDATION', 'Exclusão não confirmada: envie confirm=true para apagar os dados');
         }
         const progressDeleted = s.progress.deleteUser(userName);
         const certificatesDeleted = s.certificates.deleteByUser(userName);
@@ -420,7 +420,7 @@ function lockToUser(tool: ToolDefinition, lockedUser: string): ToolDefinition {
     handler: (args) => {
       const asked = optionalString(args, 'userName');
       if (asked && ProgressService.userIdFor(asked) !== ProgressService.userIdFor(lockedUser)) {
-        throw new GeoError('VALIDATION', `Este servidor está configurado para "${lockedUser}"`);
+        throw new AppError('VALIDATION', `Este servidor está configurado para "${lockedUser}"`);
       }
       return tool.handler({ ...args, userName: lockedUser });
     },
@@ -441,14 +441,14 @@ export function executeTool(
   try {
     return text(tool.handler(asArgs(rawArgs)));
   } catch (error) {
-    if (error instanceof GeoError && error.code !== 'INTERNAL' && error.code !== 'STORAGE') {
+    if (error instanceof AppError && error.code !== 'INTERNAL' && error.code !== 'STORAGE') {
       return { content: [{ type: 'text', text: `Erro: ${error.message}` }], isError: true };
     }
     logger.error('falha ao executar ferramenta', {
       tool: name,
       error: error instanceof Error ? (error.stack ?? error.message) : String(error),
     });
-    const message = error instanceof GeoError ? error.message : 'Erro interno inesperado';
+    const message = error instanceof AppError ? error.message : 'Erro interno inesperado';
     return { content: [{ type: 'text', text: `Erro: ${message}` }], isError: true };
   }
 }
