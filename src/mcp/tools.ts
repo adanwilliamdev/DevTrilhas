@@ -1,6 +1,7 @@
 import { GeoError } from '../errors';
 import { Logger } from '../logger';
 import { Services } from '../container';
+import { ProgressService } from '../services/progressService';
 import {
   Args,
   asArgs,
@@ -403,11 +404,28 @@ export function buildTools(s: Services): ToolDefinition[] {
       },
     },
   ];
-  return s.config.sharedMode ? tools.filter((t) => !ADMIN_TOOLS.has(t.name)) : tools;
+  const { sharedMode, lockedUser } = s.config;
+  const visible = sharedMode || lockedUser ? tools.filter((t) => !ADMIN_TOOLS.has(t.name)) : tools;
+  return lockedUser ? visible.map((t) => lockToUser(t, lockedUser)) : visible;
 }
 
 /** Ferramentas que expõem ou apagam dados de terceiros. No modo compartilhado só existem na CLI. */
 const ADMIN_TOOLS = new Set(['revoke_certificate', 'delete_user_data', 'list_certificates', 'get_leaderboard']);
+
+/** Força o `userName` configurado e recusa agir em nome de outra pessoa. */
+function lockToUser(tool: ToolDefinition, lockedUser: string): ToolDefinition {
+  if (!tool.inputSchema.properties.userName) return tool;
+  return {
+    ...tool,
+    handler: (args) => {
+      const asked = optionalString(args, 'userName');
+      if (asked && ProgressService.userIdFor(asked) !== ProgressService.userIdFor(lockedUser)) {
+        throw new GeoError('VALIDATION', `Este servidor está configurado para "${lockedUser}"`);
+      }
+      return tool.handler({ ...args, userName: lockedUser });
+    },
+  };
+}
 
 /** Valida e executa uma ferramenta; erros de domínio viram respostas `isError` legíveis. */
 export function executeTool(
