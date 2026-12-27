@@ -15,8 +15,8 @@ export interface ResourceContent {
   text: string;
 }
 
-const INDEX_URI = 'geo://trails';
-const trailUri = (tech: string): string => `geo://trails/${tech}`;
+const INDEX_URI = 'devtrilhas://trails';
+const trailUri = (tech: string): string => `devtrilhas://trails/${tech}`;
 
 export function listResources(s: Services): ResourceInfo[] {
   return [
@@ -57,7 +57,7 @@ export function readResource(s: Services, uri: string): ResourceContent {
   if (uri === INDEX_URI) {
     return { uri, mimeType: 'application/json', text: JSON.stringify(s.trails.listTrails(), null, 2) };
   }
-  const match = /^geo:\/\/trails\/([a-z0-9-]+)$/.exec(uri);
+  const match = /^devtrilhas:\/\/trails\/([a-z0-9-]+)$/.exec(uri);
   if (match && s.trails.tryResolveTech(match[1])) {
     return { uri, mimeType: 'text/markdown', text: renderTrailMarkdown(s, match[1]) };
   }
