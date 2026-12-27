@@ -30,7 +30,9 @@ export interface Certificate {
    * Versão do formato assinado. Ausente = v1 (legado): o nome do titular NÃO era coberto pela assinatura.
    * 2 = a assinatura também cobre `userName`.
    */
-  sigVersion?: 2;
+  sigVersion?: 2 | 3;
+  /** v3: HMAC do status "ativo". É removido na revogação, então apagar as marcas de revogação não reativa o registro. */
+  statusSignature?: string;
   revokedAt?: string;
   revokedReason?: string;
   /** HMAC da revogação (id, assinatura de emissão, data e motivo); impede "desrevogar" ou editar a revogação. */
@@ -160,9 +162,10 @@ export class CertificateService {
         issuedAt: this.clock().toISOString(),
         basis,
         userName: name,
-        sigVersion: 2,
+        sigVersion: 3,
       };
       const issued: Certificate = { ...unsigned, valid: true, signature: this.sign(unsigned) };
+      issued.statusSignature = this.signStatus(issued);
       state.certificates[id] = issued;
       return { certificate: issued, created: true };
     });
@@ -232,6 +235,13 @@ export class CertificateService {
       if (this.revocationState(certificate) !== 'active') {
         return { success: true, message: `Certificado ${id} já estava revogado` };
       }
+      // Registros antigos e íntegros passam para o v3 ao serem revogados, para a revogação não poder ser apagada.
+      // Nunca re-assina um registro cuja assinatura não confere.
+      if (certificate.sigVersion !== 3 && this.signatureMatches(certificate)) {
+        certificate.sigVersion = 3;
+        certificate.signature = this.sign(certificate);
+      }
+      delete certificate.statusSignature;
       certificate.valid = false;
       certificate.revokedAt = this.clock().toISOString();
       if (reason) certificate.revokedReason = reason;
@@ -320,9 +330,9 @@ export class CertificateService {
   }
 
   private canonical(c: Signable): string {
-    if (c.sigVersion === 2) {
+    if (c.sigVersion === 2 || c.sigVersion === 3) {
       // JSON evita ambiguidade de separador (um nome com "|" não consegue imitar outros campos).
-      return JSON.stringify(['v2', c.id, c.userId, c.tech, c.level, c.issuedAt, c.basis, c.userName]);
+      return JSON.stringify([`v${c.sigVersion}`, c.id, c.userId, c.tech, c.level, c.issuedAt, c.basis, c.userName]);
     }
     return [c.id, c.userId, c.tech, c.level, c.issuedAt, c.basis].join('|'); // v1 (legado)
   }
@@ -337,6 +347,10 @@ export class CertificateService {
     return expected.length === actual.length && timingSafeEqual(expected, actual);
   }
 
+  private signStatus(c: Certificate): string {
+    return createHmac('sha256', this.secret).update(JSON.stringify(['active', c.id, c.signature])).digest('hex');
+  }
+
   private signRevocation(c: Certificate): string {
     const payload = ['revoked', c.id, c.signature, c.revokedAt ?? '', c.revokedReason ?? ''].join('|');
     return createHmac('sha256', this.secret).update(payload).digest('hex');
@@ -349,7 +363,10 @@ export class CertificateService {
    */
   private revocationState(c: Certificate): 'active' | 'revoked' | 'tampered' {
     const marked = !c.valid || c.revokedAt !== undefined || c.revocationSignature !== undefined;
-    if (!marked) return 'active';
+    if (!marked) {
+      // No v3 o status "ativo" também precisa ser comprovado.
+      return c.sigVersion !== 3 || c.statusSignature === this.signStatus(c) ? 'active' : 'tampered';
+    }
     if (c.revocationSignature === undefined) return c.valid ? 'tampered' : 'revoked';
     const expected = Buffer.from(this.signRevocation(c), 'hex');
     const actual = Buffer.from(String(c.revocationSignature), 'hex');
