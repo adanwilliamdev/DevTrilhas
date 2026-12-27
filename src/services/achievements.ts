@@ -81,7 +81,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   },
   {
     id: 'xp-2000',
-    title: 'Lenda Geo',
+    title: 'Lenda das Trilhas',
     description: 'Acumulou 2000 XP.',
     check: (u) => u.xp >= 2000,
   },
