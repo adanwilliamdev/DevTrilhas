@@ -1,10 +1,10 @@
 <div align="center">
 
-# Geo-Explorer
+# DevTrilhas
 
 **Servidor MCP de trilhas de aprendizagem com quizzes, desafios, XP e certificados verificáveis**
 
-[![CI](https://github.com/adanwilliamdev/Geo-Explorer/actions/workflows/ci.yml/badge.svg)](https://github.com/adanwilliamdev/Geo-Explorer/actions/workflows/ci.yml)
+[![CI](https://github.com/adanwilliamdev/DevTrilhas/actions/workflows/ci.yml/badge.svg)](https://github.com/adanwilliamdev/DevTrilhas/actions/workflows/ci.yml)
 ![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=node.js&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)
 ![MCP SDK](https://img.shields.io/badge/MCP_SDK-1.x-6E56CF)
@@ -13,13 +13,15 @@
 
 </div>
 
+> Antes chamado **Geo-Explorer**. Dados, variáveis `GEO_*`, códigos `GEO-` e o comando `geo-explorer` continuam aceitos. No Docker, para reaproveitar um volume existente, use `-v geo-data:/data`.
+
 ## Sumário
 
 [Visão geral](#visão-geral) · [Telas](#telas) · [Início rápido](#início-rápido) · [Trilhas](#trilhas) · [Ferramentas MCP](#ferramentas-mcp) · [Certificação](#certificação) · [HTTP](#api-de-verificação) · [Arquitetura](#arquitetura) · [Configuração](#configuração) · [Qualidade](#qualidade) · [Limitações](#limitações) · [Roadmap](#roadmap)
 
 ## Visão geral
 
-O Geo-Explorer conecta um assistente de IA, via [Model Context Protocol](https://modelcontextprotocol.io), a uma plataforma de estudo:
+O DevTrilhas conecta um assistente de IA, via [Model Context Protocol](https://modelcontextprotocol.io), a uma plataforma de estudo:
 
 - **9 trilhas, 77 módulos, 39 desafios e 250 questões**, com pré-requisitos e busca por assunto.
 - **Quizzes corrigidos no servidor**, com identificador de uso único e XP apenas no acerto de primeira.
@@ -46,11 +48,11 @@ O MCP roda por stdio, sem interface. As telas abaixo são da verificação públ
 
 Requer **Node.js 22.13 ou superior** (usa `node:sqlite`, que ainda exibe um aviso de recurso experimental em algumas versões).
 
-Os dados ficam em `<GEO_DATA_DIR>/geo.db`. Arquivos `.json` de versões anteriores são importados e removidos na primeira execução: faça backup antes e atualize todos os processos juntos.
+Os dados ficam em `<DEVTRILHAS_DATA_DIR>/devtrilhas.db`. Arquivos `.json` de versões anteriores são importados e removidos na primeira execução: faça backup antes e atualize todos os processos juntos.
 
 ```bash
-git clone https://github.com/adanwilliamdev/Geo-Explorer.git
-cd Geo-Explorer
+git clone https://github.com/adanwilliamdev/DevTrilhas.git
+cd DevTrilhas
 npm ci
 npm run build
 npm start                               # servidor MCP (stdio)
@@ -64,10 +66,10 @@ Exemplo para o **Claude Desktop** (`claude_desktop_config.json`):
 ```json
 {
   "mcpServers": {
-    "geo-explorer": {
+    "devtrilhas": {
       "command": "node",
-      "args": ["/caminho/absoluto/para/geo-explorer/dist/index.js"],
-      "env": { "GEO_STRICT_CERTIFICATES": "true" }
+      "args": ["/caminho/absoluto/para/devtrilhas/dist/index.js"],
+      "env": { "DEVTRILHAS_STRICT_CERTIFICATES": "true" }
     }
   }
 }
@@ -76,10 +78,10 @@ Exemplo para o **Claude Desktop** (`claude_desktop_config.json`):
 ### Docker
 
 ```bash
-docker build -t geo-explorer .
-docker run -i --rm -v geo-data:/data geo-explorer          # servidor MCP (stdio)
-docker run --rm -v geo-data:/data geo-explorer verify GEO-ABCD-1234-WXYZ
-docker compose run --rm geo-explorer
+docker build -t devtrilhas .
+docker run -i --rm -v devtrilhas-data:/data devtrilhas          # servidor MCP (stdio)
+docker run --rm -v devtrilhas-data:/data devtrilhas verify DT-ABCD-1234-WXYZ
+docker compose run --rm devtrilhas
 docker compose --profile web up verify-web         # verificação pública em http://localhost:8080
 ```
 
@@ -126,7 +128,7 @@ Nomes alternativos são aceitos (`Node.js`, `ts`, `k8s`, `golang`, `postgres`, `
 
 Todas possuem *annotations* MCP (`readOnlyHint`, `destructiveHint`, `idempotentHint`) para que os clientes saibam quais pedem confirmação. Erros de domínio retornam `isError: true` com mensagem legível; erros inesperados são registrados em stderr e **não vazam detalhes internos** ao cliente.
 
-**Resources:** `geo://trails` e `geo://trails/<tech>`.
+**Resources:** `devtrilhas://trails` e `devtrilhas://trails/<tech>`.
 **Prompts:** `study_plan`, `review_challenge`, `quiz_me` e `explain_module`.
 
 ## Certificação
@@ -138,13 +140,13 @@ enroll → complete_module → submit_challenge → generate_quiz → submit_qui
 | Base | Critério por nível exigido |
 | --- | --- |
 | `verified` (exibido como "Progresso registrado") | Todos os módulos, um desafio aprovado e um quiz aprovado com 3 ou mais questões do nível |
-| `self-declared` | Requisitos não registrados; recusado quando `GEO_STRICT_CERTIFICATES=true` |
+| `self-declared` | Requisitos não registrados; recusado quando `DEVTRILHAS_STRICT_CERTIFICATES=true` |
 
 - **Quiz:** `generate_quiz` devolve um `quizId` válido por 1 hora. `submit_quiz` exige todas as questões e aceita um único envio. Quizzes em aberto sobrevivem a reinícios. Para aprovar um nível, só contam questões inéditas ou sem tentativa nas últimas 24 h.
 - **Alcance:** o certificado registra estudo. Módulos e desafios são autodeclarados; não é prova supervisionada.
-- **Modo compartilhado:** `GEO_SHARED_MODE=true` oculta do MCP revogação, exclusão, listagem e ranking (use `geo-explorer revoke` e `delete-user`). Não autentica pessoas: nomes iguais compartilham o progresso.
-- **Uma pessoa por processo:** `GEO_USER="Ana Lima"` faz o MCP agir só em nome dela. Não protege contra quem acessa os arquivos ou a CLI.
-- **Certificados antigos:** `geo-explorer upgrade-certificates` converte os v2 para o formato atual (a impressão digital muda).
+- **Modo compartilhado:** `DEVTRILHAS_SHARED_MODE=true` oculta do MCP revogação, exclusão, listagem e ranking (use `devtrilhas revoke` e `delete-user`). Não autentica pessoas: nomes iguais compartilham o progresso.
+- **Uma pessoa por processo:** `DEVTRILHAS_USER="Ana Lima"` faz o MCP agir só em nome dela. Não protege contra quem acessa os arquivos ou a CLI.
+- **Certificados antigos:** `devtrilhas upgrade-certificates` converte os v2 para o formato atual (a impressão digital muda).
 - **XP:** módulos valem 10 XP por hora; desafios, 50/100/200 XP conforme o nível e a nota; quizzes, 5/10/20 XP por acerto na primeira tentativa.
 - **Verificação:** `valid`, `revoked`, `tampered` ou `not_found`. Também por linha de comando: `node dist/index.js verify <código>`.
 
@@ -168,7 +170,7 @@ Cliente MCP ── stdio ──► mcp/ (tools, resources, prompts) ─┐
 Navegador ──── HTTP ───► http/ (somente leitura) ──────────┘        └─────► data/ (catálogo)
 ```
 
-Os dados ficam em um único `geo.db`, com um documento JSON por tipo (progresso, certificados e quizzes em aberto), atualizado em transação. Ranking e recomendações ficam em `services/leaderboard.ts` e `services/recommendations.ts`.
+Os dados ficam em um único `devtrilhas.db`, com um documento JSON por tipo (progresso, certificados e quizzes em aberto), atualizado em transação. Ranking e recomendações ficam em `services/leaderboard.ts` e `services/recommendations.ts`.
 
 Os serviços recebem armazenamento, relógio e sorteio por injeção de dependências, o que torna os testes determinísticos.
 
@@ -178,17 +180,17 @@ Variáveis de ambiente (veja `.env.example`):
 
 | Variável | Padrão | Descrição |
 | -------- | ------ | --------- |
-| `GEO_DATA_DIR` | `~/.geo-explorer` | Pasta de dados (`geo.db`, `secret.key`, `certificates/`). `:memory:` desativa a persistência |
-| `GEO_USER` | — | Nome da pessoa; o MCP só age em nome dela |
-| `GEO_SHARED_MODE` | `false` | Oculta do MCP as ferramentas administrativas |
-| `GEO_CERT_SECRET` | gerado em `secret.key` (0600) | Segredo HMAC (≥ 16 caracteres) |
-| `GEO_STRICT_CERTIFICATES` | `false` | Só emite certificados com conclusão comprovada |
-| `GEO_PASS_SCORE` | `70` | Nota mínima (1–100) para aprovar um desafio |
-| `GEO_LOG_LEVEL` | `info` | `debug` · `info` · `warn` · `error` · `silent` |
-| `GEO_TIMEZONE` | `America/Sao_Paulo` | Fuso das datas nos certificados e do "dia" usado na sequência (streak) |
-| `GEO_HTTP_PORT` | `8080` | Porta do comando `http` (0 = porta livre aleatória) |
-| `GEO_TRUST_PROXY` | `false` | Lê o IP do `X-Forwarded-For`; ative só atrás de proxy confiável |
-| `GEO_HTTP_HOST` | `127.0.0.1` | Interface do comando `http`; use `0.0.0.0` em contêiner, atrás de proxy HTTPS |
+| `DEVTRILHAS_DATA_DIR` | `~/.devtrilhas` | Pasta de dados (`devtrilhas.db`, `secret.key`, `certificates/`). `:memory:` desativa a persistência |
+| `DEVTRILHAS_USER` | — | Nome da pessoa; o MCP só age em nome dela |
+| `DEVTRILHAS_SHARED_MODE` | `false` | Oculta do MCP as ferramentas administrativas |
+| `DEVTRILHAS_CERT_SECRET` | gerado em `secret.key` (0600) | Segredo HMAC (≥ 16 caracteres) |
+| `DEVTRILHAS_STRICT_CERTIFICATES` | `false` | Só emite certificados com conclusão comprovada |
+| `DEVTRILHAS_PASS_SCORE` | `70` | Nota mínima (1–100) para aprovar um desafio |
+| `DEVTRILHAS_LOG_LEVEL` | `info` | `debug` · `info` · `warn` · `error` · `silent` |
+| `DEVTRILHAS_TIMEZONE` | `America/Sao_Paulo` | Fuso das datas nos certificados e do "dia" usado na sequência (streak) |
+| `DEVTRILHAS_HTTP_PORT` | `8080` | Porta do comando `http` (0 = porta livre aleatória) |
+| `DEVTRILHAS_TRUST_PROXY` | `false` | Lê o IP do `X-Forwarded-For`; ative só atrás de proxy confiável |
+| `DEVTRILHAS_HTTP_HOST` | `127.0.0.1` | Interface do comando `http`; use `0.0.0.0` em contêiner, atrás de proxy HTTPS |
 
 ⚠️ **Faça backup de `secret.key`**: sem o mesmo segredo, certificados já emitidos passam a ser reportados como `tampered`.
 
@@ -199,7 +201,7 @@ npm run verify   # lint, typecheck, testes e build
 npm run smoke    # servidor real via stdio e HTTP
 ```
 
-São 166 testes com Jest. O CI executa em Node 22 e 24 e valida a imagem Docker.
+São 167 testes com Jest. O CI executa em Node 22 e 24 e valida a imagem Docker.
 
 ## Limitações
 
