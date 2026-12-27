@@ -84,7 +84,8 @@ export interface CertificateServiceDeps {
 }
 
 const ID_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford base32: sem I, L, O, U
-const ID_PATTERN = /^GEO-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/;
+// GEO- é o prefixo anterior; esses certificados continuam válidos.
+const ID_PATTERN = /^(?:DT|GEO)-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/;
 
 type Signable = Pick<Certificate, 'id' | 'userId' | 'tech' | 'level' | 'issuedAt' | 'basis' | 'userName' | 'sigVersion'>;
 
@@ -351,7 +352,7 @@ export class CertificateService {
     for (;;) {
       const bytes = randomBytes(12);
       const chars = Array.from(bytes as ArrayLike<number>, (b: number) => ID_ALPHABET[b % 32]);
-      const id = `GEO-${chars.slice(0, 4).join('')}-${chars.slice(4, 8).join('')}-${chars.slice(8, 12).join('')}`;
+      const id = `DT-${chars.slice(0, 4).join('')}-${chars.slice(4, 8).join('')}-${chars.slice(8, 12).join('')}`;
       if (!state.certificates[id]) return id;
     }
   }
