@@ -12,6 +12,11 @@
 - `http --port=` vazio agora é erro.
 - Distratores revisados para a resposta certa não ser quase sempre a mais longa.
 
+### Persistência e identidade
+- Dados em SQLite, com migração automática dos arquivos JSON. Requer Node 22.13+.
+- `GEO_USER` restringe o MCP a uma pessoa; comando `upgrade-certificates`.
+- Banco de questões ampliado de 120 para 250.
+
 ### Manutenção
 - Quizzes em aberto persistidos; ranking e recomendações em módulos próprios; limite mínimo de cobertura.
 
